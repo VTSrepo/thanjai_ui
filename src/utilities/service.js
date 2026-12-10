@@ -252,6 +252,7 @@ export const getBatchSuggest = (indent_number, qty) =>
     "Could not load batches");
 export const requestIndentChange = (b) => post("/indent/request-change", b, "Could not send the indent back");
 export const resubmitIndent = (b) => post("/indent/resubmit", b, "Could not resubmit the indent");
+export const editIndentItems = (b) => post("/indent/edit", b, "Could not save the changes");
 // products a kitchen makes (its own producing kitchen; older products without one fall back to their branch), A-Z
 export const productsForKitchen = (products, kitchenId) =>
   (products || [])

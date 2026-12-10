@@ -62,6 +62,7 @@ const ROLES = {
     screens: ["Home", "Indents → New indent", "Indents → Needs change", "Indents → Receive", "My invoices"],
     tips: [
       "Order before the kitchen's cut-off so it can plan the cooking. Pick the kitchen first – you see only its items.",
+      "Forgot an item? Open the indent and use Edit items – you can change it until the kitchen accepts.",
       "If the kitchen sends an indent back, open Needs change: change the quantity, remove or add an item, and send again.",
       "When food arrives, enter the quantity you actually received – the invoice uses it.",
       "Note any damage or shortage while receiving; it stays on the record.",

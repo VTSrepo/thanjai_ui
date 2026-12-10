@@ -12,6 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import EditIcon from "@mui/icons-material/Edit";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import ReplyIcon from "@mui/icons-material/Reply";
@@ -21,7 +22,7 @@ import InvoiceSetup from "../components/InvoiceSetup";
 import ItemPickerDialog from "../components/ItemPickerDialog";
 import BatchPicker, { DispatchedBatches } from "../components/BatchPicker";
 import {
-  getIndentDetail, createNewIndent, requestIndentChange, resubmitIndent, getProducts, productsForKitchen,
+  getIndentDetail, createNewIndent, requestIndentChange, resubmitIndent, editIndentItems, getProducts, productsForKitchen,
   getIndentBatches, getAllBranches,
 } from "../utilities/service";
 import { downloadPackingSlip } from "../utilities/packingSlipPdf";
@@ -107,6 +108,8 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
   const [sendBack, setSendBack] = useState(false);
   const [picker, setPicker] = useState({ open: false, item: null });
   const [products, setProducts] = useState([]);
+  const [editRequested, setEditRequested] = useState(false); // branch chose "Edit items" on a still-Requested indent
+  const [original, setOriginal] = useState([]); // rows as loaded, to undo an edit
   const [batchState, setBatchState] = useState({ alloc: {}, problems: [], ready: true });
   const [deliveryDate, setDeliveryDate] = useState(() => FormattedDate(new Date())); // kitchen enters when accepting
 
@@ -116,8 +119,7 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
         const result = await getIndentDetail(indentNumber);
         const data = result.data.indent;
         setIndent(data);
-        setRows(
-          (data.indent_details || []).map((item, index) => ({
+        const loaded = (data.indent_details || []).map((item, index) => ({
             ...item,
             id: item.item_code || item.id || index + 1,
             // Full-qty items: kitchen agreed qty is fixed to the requested qty (BRD)
@@ -125,8 +127,9 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
               ["A", "F"].includes(data.status) && item.mandatory_status === "Y" && (item.qty_agreed_kitchen ?? null) === null
                 ? item.qty_ordered
                 : item.qty_agreed_kitchen,
-          }))
-        );
+          }));
+        setRows(loaded);
+        setOriginal(loaded);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load this indent");
       } finally {
@@ -136,7 +139,11 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
   }, [indentNumber]);
 
   const isBranchUser = ["B", "X"].includes(user?.user_type);
-  const editing = indent?.status === "Q" && isBranchUser; // branch changes the items the kitchen flagged
+  const ownIndent = isBranchUser && indent?.branch_id === user?.branch_id;
+  // branch changes the items: when the kitchen sent the indent back (Q), or by choice while still Requested (C)
+  const canEditRequested = ownIndent && indent?.status === "C";
+  const editingRequested = canEditRequested && editRequested;
+  const editing = (indent?.status === "Q" && isBranchUser) || editingRequested;
   useEffect(() => {
     if (editing && !products.length) getProducts().then((p) => setProducts(p?.products || [])).catch(() => {});
   }, [editing, products.length]);
@@ -219,7 +226,7 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
     setSaving(true);
     setError("");
     try {
-      const r = await resubmitIndent({
+      const r = await (editingRequested ? editIndentItems : resubmitIndent)({
         indent_number: indent.indent_number,
         items: rows.map((x) => ({ item_code: x.item_code, qty_ordered: Number(x.qty_ordered), mandatory_status: x.mandatory_status })),
       });
@@ -253,7 +260,8 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
 
   const showBar = canAct || editing;
   const footerText = editing
-    ? rows.length ? `${rows.length} item(s) - change, remove or add items, then send again` : "Keep at least one item"
+    ? !rows.length ? "Keep at least one item"
+      : editingRequested ? `${rows.length} item(s) - change, remove or add items, then save` : `${rows.length} item(s) - change, remove or add items, then send again`
     : mode === "kitchen" && batchWarnings.length && !invalidCount
       ? "Some items have no batch stock - you can still dispatch"
       : invalidCount ? `${invalidCount} item(s) need attention` : "Ready";
@@ -273,6 +281,16 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
         <Alert severity="warning" sx={{ mb: 2 }}>
           <b>Kitchen asked for changes.</b> {indent.kitchen_note ? `"${indent.kitchen_note}".` : "Some items are short - see the notes on each item."}
           {editing ? " Change the quantity, remove the item or add another item, then send the indent again." : " Waiting for the branch to update the indent."}
+        </Alert>
+      )}
+      {canEditRequested && !editRequested && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Forgot something? You can add, remove or change items until the kitchen accepts this indent – use <b>Edit items</b>.
+        </Alert>
+      )}
+      {indent?.status === "C" && indent?.branch_edited_date && !isBranchUser && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Items changed by the branch on {new Date(indent.branch_edited_date).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })} – check them before accepting.
         </Alert>
       )}
       {indent?.status === "C" && indent?.kitchen_note && (
@@ -319,6 +337,11 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
             {mode === "kitchen" ? "Agree all as required" : "Receive all as agreed"}
           </Button>
         )}
+        {canEditRequested && !editRequested && (
+          <Button size="small" variant="outlined" startIcon={<EditIcon />} onClick={() => setEditRequested(true)}>
+            Edit items
+          </Button>
+        )}
         {editing && (
           <Button size="small" startIcon={<AddIcon />} onClick={() => setPicker({ open: true, item: null })}>
             Add item
@@ -354,9 +377,15 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
           <Typography variant="body2" color={invalidCount || batchWarnings.length ? "warning.dark" : "text.secondary"} sx={{ flexGrow: 1, minWidth: 160 }}>
             {footerText}
           </Typography>
-          <Button variant="outlined" color="secondary" onClick={() => sendToParent?.()}>
-            Back
-          </Button>
+          {editingRequested ? (
+            <Button variant="outlined" color="secondary" disabled={saving} onClick={() => { setRows(original); setEditRequested(false); }}>
+              Cancel
+            </Button>
+          ) : (
+            <Button variant="outlined" color="secondary" onClick={() => sendToParent?.()}>
+              Back
+            </Button>
+          )}
           {accepting && (
             <Button variant="outlined" color="warning" startIcon={<ReplyIcon />} disabled={saving} onClick={() => setSendBack(true)}>
               Send back
@@ -364,7 +393,7 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
           )}
           {editing ? (
             <Button variant="contained" disabled={!rows.length || saving} onClick={() => setConfirmOpen(true)}>
-              {saving ? "Sending..." : "Send to kitchen again"}
+              {saving ? "Saving..." : editingRequested ? "Save changes" : "Send to kitchen again"}
             </Button>
           ) : (
             <Button variant="contained" disabled={!!invalidCount || saving} onClick={() => setConfirmOpen(true)}>
@@ -390,9 +419,12 @@ const IndentDetail = ({ indentNumber, sendToParent }) => {
       )}
 
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
-        <DialogTitle>{editing ? "Send to kitchen again" : action?.label}</DialogTitle>
+        <DialogTitle>{editingRequested ? "Save changes" : editing ? "Send to kitchen again" : action?.label}</DialogTitle>
         <DialogContent>
-          <Typography>{editing ? `Send the updated indent (${rows.length} item(s)) to the kitchen?` : action?.confirm}</Typography>
+          <Typography>
+            {editingRequested ? `Save the indent with ${rows.length} item(s)? The kitchen sees the change straight away.`
+              : editing ? `Send the updated indent (${rows.length} item(s)) to the kitchen?` : action?.confirm}
+          </Typography>
           {mode === "kitchen" && batchWarnings.length > 0 && (
             <Alert severity="warning" sx={{ mt: 2 }}>
               Not enough batch stock for: {batchWarnings.map((p) => `${p.item.product_name} (${p.short} ${p.item.uom || ""})`).join(", ")}.
