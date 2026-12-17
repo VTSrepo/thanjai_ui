@@ -44,7 +44,7 @@ export const useOnlineTiles = () => {
         light={m.published ? "green" : soon ? "red" : "amber"}
         summary={m.published ? `Menu for ${short(m.delivery_date)} is live` : m.delivery_date ? `Menu for ${short(m.delivery_date)} not published${m.draft ? " (draft saved)" : ""}` : "No delivery day set"}
         sub={m.cutoff_at ? `Customers order until ${when(m.cutoff_at)}` : ""}
-        onClick={() => navigate("/online/menu")} />
+        onClick={() => navigate("/meals/admin/menu")} />
     );
   }
 
@@ -65,7 +65,7 @@ export const useOnlineTiles = () => {
         sub={steps.length && o ? `${short(o.delivery_date)}: ${o.orders} order${o.orders === 1 ? "" : "s"} · ${o.meals} meals`
           : o ? `${o.paid} paid${o.unpaid ? ` · ${o.unpaid} to charge at cutoff` : ""}${o.not_chosen ? ` · ${o.not_chosen} not chosen yet (chef's choice)` : ""} · ${r.subscribers.active} active subscribers`
             : `${r.subscribers.active} active subscribers${r.subscribers.paused ? ` · ${r.subscribers.paused} paused` : ""}`}
-        onClick={() => navigate(`/online/orders${goDate ? `?date=${goDate}` : ""}`)} />
+        onClick={() => navigate(`/meals/admin/orders${goDate ? `?date=${goDate}` : ""}`)} />
     );
   }
 
@@ -79,7 +79,7 @@ export const useOnlineTiles = () => {
       <Tile key="sub-setup" title="Online shop setup" action="Open" light={gaps.length ? "amber" : "green"}
         summary={gaps.length ? gaps.join(" · ") : "Plans and dish prices complete"}
         sub={np.length ? `Hidden from customers: ${np.slice(0, 3).join(", ")}${np.length > 3 ? "…" : ""}` : ""}
-        onClick={() => navigate("/online/setup")} />
+        onClick={() => navigate("/meals/admin/setup")} />
     );
   }
   return tiles;

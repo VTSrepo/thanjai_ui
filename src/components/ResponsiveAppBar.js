@@ -44,15 +44,8 @@ const MENU = [
     ],
   },
   { label: "Timesheet", to: "/ts", screen: "TIMESHEET" },
-  {
-    label: "Online",
-    children: [
-      { label: "Online orders", to: "/online/orders", screen: "SUB_ORDERS" },
-      { label: "Weekly menu", to: "/online/menu", screen: "SUB_SETUP" },
-      { label: "Subscribers", to: "/online/customers", screen: "SUB_CUSTOMERS" },
-      { label: "Shop setup", to: "/online/setup", screen: "SUB_SETUP" },
-    ],
-  },
+  // The online weekly meals have their own admin (/meals/admin), separate from this app - one link to it
+  { label: "Meals admin", to: "/meals/admin", screens: ["SUB_ORDERS", "SUB_SETUP", "SUB_CUSTOMERS", "SUB_KITCHEN"] },
   {
     label: "Reservations",
     children: [
@@ -80,7 +73,8 @@ const MENU = [
 export const menuFor = (user) => {
   // Home / My invoices are the branch & customer views; head-office users have their own screens
   const headOffice = ["A", "O"].includes(user?.user_type);
-  const ok = (i) => canUse(user, i.screen, !!i.edit) && !(headOffice && ["HOME", "MY_INVOICES"].includes(i.screen));
+  const ok = (i) => (i.screens ? i.screens.some((sc) => canUse(user, sc)) : canUse(user, i.screen, !!i.edit))
+    && !(headOffice && ["HOME", "MY_INVOICES"].includes(i.screen));
   return MENU.map((i) => (i.children ? { ...i, children: i.children.filter(ok) } : i))
     .filter((i) => (i.children ? i.children.length : ok(i)))
     .map((i) => ({ ...i, label: i.labelFor?.[user?.user_type] || i.label }));

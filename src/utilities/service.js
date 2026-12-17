@@ -239,6 +239,9 @@ export const getSubWeeks = () => get(`/sub/weeks/${orgId()}`, "Could not load me
 export const getSubWeek = (date) => get(`/sub/week/${orgId()}/${date}`, "Could not load the menu");
 export const saveSubWeek = (b) => post("/sub/week", b, "Could not save the menu");
 export const getSubOrders = (date) => get(`/sub/orders/${orgId()}/${date}`, "Could not load orders");
+export const getSubKitchenList = (date) => get(`/sub/kitchen-list/${orgId()}/${date}`, "Could not load the kitchen list");
+export const getSubPromos = () => get(`/sub/promos/${orgId()}`, "Could not load discount codes");
+export const saveSubPromo = (b) => post("/sub/promo", b, "Could not save the discount code");
 export const runSubCutoff = (delivery_date) => post("/sub/cutoff", { delivery_date }, "Cutoff failed");
 export const sendSubKitchen = (delivery_date) => post("/sub/kitchen", { delivery_date }, "Could not send to the kitchen");
 export const chargeSubOrder = (b) => post("/sub/order/charge", b, "Could not record the payment");

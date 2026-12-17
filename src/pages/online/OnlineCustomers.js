@@ -4,7 +4,6 @@ import {
   TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
 import { CONFIG } from "../../config-global";
-import ResponsiveAppBar from "../../components/ResponsiveAppBar";
 import PageHeader from "../../components/PageHeader";
 import Loader from "../../components/Loader";
 import { useToast } from "../../components/ToastProvider";
@@ -128,8 +127,7 @@ const OnlineCustomers = () => {
   const active = (rows || []).filter((r) => r.sub_status === "A").length;
   return (
     <>
-      <ResponsiveAppBar />
-      <Box sx={{ p: 2, maxWidth: 1300, mx: "auto" }}>
+      <Box>
         <PageHeader title="Subscribers" subtitle={rows ? `${rows.length} customers · ${active} active plans` : ""} />
         <TextField size="small" label="Search name, e-mail or phone" value={q} onChange={(e) => setQ(e.target.value)} sx={{ mb: 2, minWidth: 320 }} />
         {!rows ? <Loader inline /> : (

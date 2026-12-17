@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
-  Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Divider, Grid, Stack, Step, StepLabel, Stepper,
+  Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Grid, Stack, Step, StepLabel, Stepper,
   Tab, Tabs, TextField, Typography,
 } from "@mui/material";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -8,8 +8,9 @@ import ShopLayout from "../../components/shop/ShopLayout";
 import MealPicker from "../../components/shop/MealPicker";
 import AddressFields, { emptyAddress } from "../../components/shop/AddressFields";
 import Loader from "../../components/Loader";
+import BillLines from "../../components/shop/BillLines";
 import {
-  PLAN_TYPE, cad, niceDate, niceDateTime, priceFor, quote, saveProfile, shopInfo, shopLogin, shopMe, shopSession, shopSignup, startPlan, unitPrice, isFixed,
+  PLAN_TYPE, cad, checkPromo, niceDate, niceDateTime, priceFor, quote, saveProfile, shopInfo, shopLogin, shopMe, shopSession, shopSignup, startPlan, isFixed,
 } from "../../utilities/shopApi";
 
 const STEPS = ["Plan", "Meals", "Your details", "Review & pay"];
@@ -17,16 +18,26 @@ const STEPS = ["Plan", "Meals", "Your details", "Review & pay"];
 export const TestModeNote = ({ mode }) =>
   mode === "mock" ? <Alert severity="info" sx={{ mb: 2 }}>Test mode: no card is charged. Payments are confirmed automatically.</Alert> : null;
 
-const Totals = ({ p }) => (
-  <Box sx={{ "& > div": { display: "flex", justifyContent: "space-between", py: 0.25 } }}>
-    <div><span>Meals</span><span>{cad(p.subtotal)}</span></div>
-    <div><span>Delivery</span><span>{p.fee ? cad(p.fee) : "Free"}</span></div>
-    {p.gst > 0 && <div><span>GST</span><span>{cad(p.gst)}</span></div>}
-    {p.qst > 0 && <div><span>QST</span><span>{cad(p.qst)}</span></div>}
-    <Divider sx={{ my: 0.5 }} />
-    <div><Typography fontWeight={800}>Total this week</Typography><Typography fontWeight={800}>{cad(p.total)}</Typography></div>
-  </Box>
-);
+/** Discount code box: checks the code with the server, shows it applied, lets the customer remove it. */
+export const PromoBox = ({ applied, onApply, onRemove, busy, error }) => {
+  const [code, setCode] = useState("");
+  if (applied) return (
+    <Stack direction="row" spacing={1} alignItems="center" sx={{ my: 1, p: 1, borderRadius: 2, bgcolor: "#edf7ee" }}>
+      <Typography variant="body2" sx={{ flexGrow: 1 }}><b>{applied.promo_code}</b> applied{applied.description ? ` – ${applied.description}` : ""}</Typography>
+      <Button size="small" onClick={onRemove} disabled={busy}>Remove</Button>
+    </Stack>
+  );
+  return (
+    <Box sx={{ my: 1 }}>
+      <Stack direction="row" spacing={1}>
+        <TextField size="small" fullWidth label="Discount code" value={code} inputProps={{ style: { textTransform: "uppercase" } }}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s/g, ""))} onKeyDown={(e) => e.key === "Enter" && code && onApply(code)} />
+        <Button variant="outlined" disabled={busy || !code} onClick={() => onApply(code)}>Apply</Button>
+      </Stack>
+      {error && <Typography variant="caption" color="error">{error}</Typography>}
+    </Box>
+  );
+};
 
 const ShopOrder = () => {
   const navigate = useNavigate();
@@ -43,6 +54,8 @@ const ShopOrder = () => {
   const [login, setLogin] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [promo, setPromo] = useState(null); // discount code checked by the server for the current selection
+  const [promoErr, setPromoErr] = useState("");
 
   const loadMe = async () => {
     if (!shopSession.token()) return null;
@@ -67,7 +80,7 @@ const ShopOrder = () => {
   const total = Object.values(counts).reduce((s, n) => s + n, 0);
   const tax = info ? { taxable: info.shop.taxable, gst_rate: info.shop.gst_rate, qst_rate: info.shop.qst_rate } : null;
   const q = quote(plan, info?.menu || [], counts);
-  const price = priceFor(q.subtotal, me?.zone?.delivery_fee, tax);
+  const price = priceFor(q.subtotal, me?.zone?.delivery_fee, tax, q.regular, promo);
   const costlyOver = plan && plan.max_costly !== null && plan.max_costly !== undefined && q.costly > plan.max_costly;
   if (!info) return error ? <ShopLayout><Alert severity="error">{error}</Alert></ShopLayout> : <Loader />;
   const { shop, plans, week, menu } = info;
@@ -75,7 +88,7 @@ const ShopOrder = () => {
     <ShopLayout shop={shop}><Alert severity="info">Ordering is closed right now – next week's menu is being prepared. Please check back soon.</Alert></ShopLayout>
   );
 
-  const go = (n) => { setError(""); setStep(n); window.scrollTo(0, 0); };
+  const go = (n) => { setError(""); if (n < 3) { setPromo(null); setPromoErr(""); } setStep(n); window.scrollTo(0, 0); };
   const run = async (fn) => { setBusy(true); setError(""); try { await fn(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
 
   const afterAuth = async () => {
@@ -85,9 +98,17 @@ const ShopOrder = () => {
   };
   const doSignup = () => run(async () => { await shopSignup(acct); await afterAuth(); });
   const doLogin = () => run(async () => { await shopLogin(login); await afterAuth(); });
+  const tryPromo = async (code) => {
+    setBusy(true); setPromoErr("");
+    try {
+      const items = Object.entries(counts).filter(([, n]) => n > 0).map(([product_id, qty]) => ({ product_id, qty }));
+      const r = await checkPromo(code, plan.plan_id, items);
+      setPromo(r.promo);
+    } catch (e) { setPromoErr(e.message); setPromo(null); } finally { setBusy(false); }
+  };
   const pay = () => run(async () => {
     const items = Object.entries(counts).filter(([, n]) => n > 0).map(([product_id, qty]) => ({ product_id, qty }));
-    const r = await startPlan(plan.plan_id, items);
+    const r = await startPlan(plan.plan_id, items, promo?.promo_code);
     window.location.assign(r.checkout_url);
   });
 
@@ -132,8 +153,8 @@ const ShopOrder = () => {
                         <CardContent sx={{ textAlign: "center" }}>
                           <Typography fontWeight={700}>{p.plan_name}</Typography>
                           <Typography variant="h4" fontWeight={800} sx={{ my: 1 }}>{p.meals_per_week} <Typography component="span" color="text.secondary">meals</Typography></Typography>
-                          <Typography color="text.secondary">{!p.dishes ? "No dishes this week" : p.fixed ? <><b>{cad(p.price)}</b> a week · any {p.meals_per_week} dishes</> : <>from <b>{cad(p.from_price)}</b> a week</>}</Typography>
-                          {!p.fixed && p.discount_pct > 0 && <Chip size="small" label={`${p.discount_pct}% off regular prices`} sx={{ mt: 1, bgcolor: "#fff1df" }} />}
+                          <Typography color="text.secondary">{!p.dishes ? "No dishes this week" : p.fixed ? <>{p.list_price > p.price && <s>{cad(p.list_price)}</s>} <b>{cad(p.price)}</b> a week · any {p.meals_per_week} dishes</> : <>from <b>{cad(p.from_price)}</b> a week</>}</Typography>
+                          {p.discount_pct > 0 && <Chip size="small" label={`${p.offer_label ? `${p.offer_label} · ` : ""}${p.discount_pct}% off ${p.fixed ? "the weekly price" : "regular prices"}`} sx={{ mt: 1, bgcolor: "#fff1df" }} />}
                           {p.max_costly !== null && <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 1 }}>Up to {p.max_costly} premium dish{p.max_costly === 1 ? "" : "es"}</Typography>}
                         </CardContent>
                       </CardActionArea>
@@ -215,14 +236,12 @@ const ShopOrder = () => {
               {menu.filter((m) => counts[m.product_id]).map((m) => (
                 <Stack key={m.product_id} direction="row" justifyContent="space-between" spacing={2} sx={{ py: 0.25 }}>
                   <Typography sx={{ textTransform: "capitalize" }}>{m.name.toLowerCase()} <Typography component="span" color="text.secondary">× {counts[m.product_id]}</Typography></Typography>
-                  {!isFixed(plan) && <Typography>{cad(counts[m.product_id] * unitPrice(plan, m))}</Typography>}
+                  {m.price !== null && m.price !== undefined && <Typography color="text.secondary">{cad(counts[m.product_id] * m.price)}</Typography>}
                 </Stack>
               ))}
-              {isFixed(plan) && (
-                <Stack direction="row" justifyContent="space-between" sx={{ pt: 1, mt: 0.5, borderTop: 1, borderColor: "divider" }}>
-                  <Typography fontWeight={600}>{plan.plan_name} - weekly price</Typography><Typography fontWeight={600}>{cad(plan.price)}</Typography>
-                </Stack>
-              )}
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                Regular prices. {isFixed(plan) ? `${plan.plan_name} is ${cad(plan.price)} a week for any ${plan.meals_per_week} dishes${plan.list_price > plan.price ? ` (${plan.discount_pct}% off ${cad(plan.list_price)})` : ""}` : plan.discount_pct > 0 ? `Your plan discount is taken off on the bill` : ""}
+              </Typography>
               <Button size="small" sx={{ mt: 1 }} onClick={() => go(1)}>Change meals</Button>
             </CardContent></Card>
             <Card><CardContent>
@@ -239,7 +258,8 @@ const ShopOrder = () => {
           <Grid item xs={12} md={5}>
             <Card><CardContent>
               <Typography fontWeight={700} sx={{ mb: 1 }}>{plan.plan_name} · {plan.meals_per_week} meals</Typography>
-              <Totals p={price} />
+              <BillLines p={price} planLabel={isFixed(plan) ? `Plan discount (${cad(plan.price)} a week${plan.discount_pct > 0 ? `, ${plan.discount_pct}% off` : ""})` : "Plan discount"} />
+              <PromoBox applied={promo} busy={busy} error={promoErr} onApply={tryPromo} onRemove={() => { setPromo(null); setPromoErr(""); }} />
               <Typography variant="caption" color="text.secondary" display="block" sx={{ my: 1 }}>
                 Your plan renews every week and your card is charged at each week's order cutoff. Skip, pause or cancel any time before the cutoff from your account.
               </Typography>

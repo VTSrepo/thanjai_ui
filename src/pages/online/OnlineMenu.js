@@ -7,7 +7,6 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditIcon from "@mui/icons-material/Edit";
 import { CONFIG } from "../../config-global";
-import ResponsiveAppBar from "../../components/ResponsiveAppBar";
 import PageHeader from "../../components/PageHeader";
 import Loader from "../../components/Loader";
 import { useToast } from "../../components/ToastProvider";
@@ -94,7 +93,7 @@ const OnlineMenu = () => {
     } catch (e) { toast.error(e.message); } finally { setBusy(false); }
   };
 
-  if (!weeks) return <><ResponsiveAppBar /><Loader /></>;
+  if (!weeks) return <Loader />;
   const dishOf = (id) => dishes.find((d) => d.product_id === id) || { product_id: id, product_name: id };
   const locked = cur && ["C", "K"].includes(cur.status);
   const existing = new Set(weeks.map((w) => w.delivery_date));
@@ -103,8 +102,7 @@ const OnlineMenu = () => {
 
   return (
     <>
-      <ResponsiveAppBar />
-      <Box sx={{ p: 2, maxWidth: 1300, mx: "auto" }}>
+      <Box>
         <PageHeader title="Weekly menu" subtitle="Dishes customers can choose for each delivery" />
         <Grid container spacing={2}>
           <Grid item xs={12} md={4}>

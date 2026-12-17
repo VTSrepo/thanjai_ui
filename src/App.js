@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Container, CssBaseline, ThemeProvider } from "@mui/material";
 import appTheme from "./utilities/theme";
 import { UserProvider, useUser, ROLE } from "./utilities/UserContext";
@@ -38,10 +38,8 @@ const Inventory = lazy(() => import("./pages/Inventory"));
 const StockImport = lazy(() => import("./pages/StockImport"));
 const ProductImport = lazy(() => import("./pages/ProductImport"));
 const BatchReports = lazy(() => import("./pages/BatchReports"));
-const OnlineOrders = lazy(() => import("./pages/online/OnlineOrders"));
-const OnlineMenu = lazy(() => import("./pages/online/OnlineMenu"));
-const OnlineSetup = lazy(() => import("./pages/online/OnlineSetup"));
-const OnlineCustomers = lazy(() => import("./pages/online/OnlineCustomers"));
+// Weekly Meals admin: its own site area (own sign-in, top bar and tabs), separate from the staff Indent app
+const MealsAdmin = lazy(() => import("./pages/online/MealsAdmin"));
 // public online shop (weekly meals) - its own login, no staff guard
 const ShopHome = lazy(() => import("./pages/shop/ShopHome"));
 const ShopOrder = lazy(() => import("./pages/shop/ShopOrder"));
@@ -90,10 +88,6 @@ const ROUTES = [
   ["/stock-import", StockImport, [], ["STOCK_IMPORT"]],
   ["/product-import", ProductImport, [], ["M_PRODUCT"]],
   ["/batch-reports", BatchReports, [], ["R_BATCH"]],
-  ["/online/orders", OnlineOrders, [], ["SUB_ORDERS"]],
-  ["/online/menu", OnlineMenu, [], ["SUB_SETUP"]],
-  ["/online/setup", OnlineSetup, [], ["SUB_SETUP"]],
-  ["/online/customers", OnlineCustomers, [], ["SUB_CUSTOMERS"]],
   ["/reservations", Reservations, [], ["RES_BOOKINGS"]],
   ["/reservations/reports", ReservationReports, [], ["RES_REPORTS", "RES_BOOKINGS"]],
   ["/reservations/setup", ReservationSetup, [], ["RES_SETUP"]],
@@ -103,6 +97,13 @@ const SHOP_ROUTES = [
   ["/meals", ShopHome], ["/meals/order", ShopOrder], ["/meals/done", ShopDone], ["/meals/login", ShopLogin], ["/meals/account", ShopAccount],
   ["/reserve", ReserveHome], ["/reserve/booking/:token", ReserveBooking],
 ];
+
+// old staff-app addresses of the online screens now open the Meals admin
+const OLD_ONLINE = [["/online/orders", "orders"], ["/online/menu", "menu"], ["/online/setup", "setup"], ["/online/customers", "customers"]];
+const ToMealsAdmin = ({ tab }) => {
+  const { search } = useLocation();
+  return <Navigate to={`/meals/admin/${tab}${search}`} replace />;
+};
 
 const Start = () => {
   const { user } = useUser();
@@ -121,6 +122,9 @@ function App() {
                 <Route path="/login" element={<Login />} />
                 {SHOP_ROUTES.map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
                 <Route path="/help" element={<Help />} />
+                <Route path="/meals/admin" element={<MealsAdmin />} />
+                <Route path="/meals/admin/:tab" element={<MealsAdmin />} />
+                {OLD_ONLINE.map(([path, tab]) => <Route key={path} path={path} element={<ToMealsAdmin tab={tab} />} />)}
                 {ROUTES.map(([path, Page, roles, screens]) => (
                   <Route key={path} path={path} element={<Guard roles={roles} screens={screens}><Page /></Guard>} />
                 ))}

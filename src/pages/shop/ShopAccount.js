@@ -11,9 +11,10 @@ import AddressFields, { emptyAddress } from "../../components/shop/AddressFields
 import Loader from "../../components/Loader";
 import { useToast } from "../../components/ToastProvider";
 import {
-  cad, changeShopPassword, confirmCard, manageSubscription, niceDate, niceDateTime, saveMeals, saveProfile, shopMe, shopSession, skipWeek, updateCard, PLAN_TYPE, quote,
+  applyPromo, cad, changeShopPassword, confirmCard, manageSubscription, niceDate, niceDateTime, saveMeals, saveProfile, shopMe, shopSession, skipWeek, updateCard, PLAN_TYPE, quote,
 } from "../../utilities/shopApi";
-import { TestModeNote } from "./ShopOrder";
+import { TestModeNote, PromoBox } from "./ShopOrder";
+import BillLines from "../../components/shop/BillLines";
 
 const STATUS_COLOR = { O: "info", P: "warning", C: "success", F: "error", K: "success", D: "default", S: "default", X: "default" };
 const SUB_LABEL = { A: "Active", P: "Paused", N: "Awaiting first payment", C: "Cancelled" };
@@ -47,6 +48,12 @@ const ThisWeek = ({ me, reload }) => {
   const tooMuch = paid !== null && q.subtotal > paid + 0.001;
   const costlyOver = plan && plan.max_costly !== null && plan.max_costly !== undefined && q.costly > plan.max_costly;
   const run = async (fn) => { setBusy(true); try { const r = await fn(); toast.success(r.message); setEditing(false); await reload(); } catch (e) { toast.error(e.message); } finally { setBusy(false); } };
+  const [promoErr, setPromoErr] = useState("");
+  const runPromo = async (code) => {
+    setBusy(true); setPromoErr("");
+    try { const r = await applyPromo(week.delivery_date, code); toast.success(r.message); await reload(); }
+    catch (e) { setPromoErr(e.message); } finally { setBusy(false); }
+  };
 
   if (!subscription || subscription.status === "C") return (
     <Card><CardContent>
@@ -108,6 +115,15 @@ const ThisWeek = ({ me, reload }) => {
             </>
           ) : (
             <>
+              {order?.items.length > 0 && ["O", "F"].includes(order.status) && (
+                <Box sx={{ float: { md: "right" }, width: { xs: "100%", md: 340 }, ml: { md: 3 }, mb: 2, p: 1.5, border: 1, borderColor: "divider", borderRadius: 2 }}>
+                  <Typography fontWeight={700} sx={{ mb: 0.5 }}>This week's bill</Typography>
+                  <BillLines small p={order} totalLabel="Charged at cutoff" planLabel={plan?.fixed ? `Plan discount (${cad(plan.price)} a week${plan.discount_pct > 0 ? `, ${plan.discount_pct}% off` : ""})` : "Plan discount"} />
+                  <PromoBox busy={busy} error={promoErr}
+                    applied={order.promo_code ? { promo_code: order.promo_code } : null}
+                    onApply={(code) => runPromo(code)} onRemove={() => runPromo("")} />
+                </Box>
+              )}
               {order?.items.length ? <OrderLines o={order} /> : <Typography color="text.secondary">You haven't chosen yet. If you don't, we'll send the chef's picks{me.customer.diet_pref === "V" ? " (vegetarian)" : ""}.</Typography>}
               <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
                 {(!order || ["O", "P", "F", "C"].includes(order.status)) && <Button variant="contained" onClick={() => setEditing(true)}>{order?.items.length ? "Change meals" : "Choose meals"}</Button>}
@@ -141,12 +157,7 @@ const Orders = ({ orders }) => (
             <Divider sx={{ my: 1 }} />
             <OrderLines o={o} />
             <Divider sx={{ my: 1 }} />
-            <Stack direction="row" justifyContent="space-between">
-              <Typography variant="body2" color="text.secondary">
-                {o.delivery_fee ? `Delivery ${cad(o.delivery_fee)} · ` : ""}GST {cad(o.gst_amount)} · QST {cad(o.qst_amount)}
-              </Typography>
-              <Typography fontWeight={700}>{cad(o.total)}</Typography>
-            </Stack>
+            <Box sx={{ maxWidth: 420, ml: "auto" }}><BillLines small p={o} totalLabel="Total" /></Box>
             <Typography variant="caption" color="text.secondary">Deliver to {o.ship_address} {o.ship_postal}</Typography>
           </>
         )}
@@ -198,7 +209,7 @@ const Plan = ({ me, reload }) => {
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Box>
             <Typography fontWeight={700}>{s.plan_name}</Typography>
-            <Typography color="text.secondary">{s.plan ? `${PLAN_TYPE[s.plan.plan_type]?.long || ""} · ` : ""}{s.meals_per_week} meals a week{s.plan?.fixed ? ` · ${cad(s.plan.price)} a week` : s.plan?.discount_pct ? ` · ${s.plan.discount_pct}% off regular prices` : ""}{s.plan?.max_costly !== null && s.plan?.max_costly !== undefined ? ` · up to ${s.plan.max_costly} premium` : ""}</Typography>
+            <Typography color="text.secondary">{s.plan ? `${PLAN_TYPE[s.plan.plan_type]?.long || ""} · ` : ""}{s.meals_per_week} meals a week{s.plan?.fixed ? ` · ${cad(s.plan.price)} a week${s.plan.discount_pct > 0 ? ` (${s.plan.discount_pct}% off)` : ""}` : s.plan?.discount_pct ? ` · ${s.plan.discount_pct}% off regular prices` : ""}{s.plan?.max_costly !== null && s.plan?.max_costly !== undefined ? ` · up to ${s.plan.max_costly} premium` : ""}</Typography>
             <Typography variant="caption" color="text.secondary">You pay for the dishes you choose each week, plus delivery and tax.</Typography>
           </Box>
           <Chip label={SUB_LABEL[s.status] || s.status} color={s.status === "A" ? "success" : "default"} />

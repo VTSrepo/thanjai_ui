@@ -5,7 +5,6 @@ import {
 } from "@mui/material";
 import PrintIcon from "@mui/icons-material/Print";
 import { CONFIG } from "../../config-global";
-import ResponsiveAppBar from "../../components/ResponsiveAppBar";
 import PageHeader from "../../components/PageHeader";
 import Loader from "../../components/Loader";
 import { useToast } from "../../components/ToastProvider";
@@ -96,15 +95,14 @@ const OnlineOrders = () => {
     finally { setBusy(false); }
   };
   const orders = useMemo(() => (data?.orders || []).filter((o) => !filter || o.status === filter), [data, filter]);
-  if (!weeks) return <><ResponsiveAppBar /><Loader /></>;
+  if (!weeks) return <Loader />;
   const w = data?.week;
 
   return (
     <>
-      <ResponsiveAppBar />
-      <Box sx={{ p: 2, maxWidth: 1300, mx: "auto" }}>
+      <Box>
         <PageHeader title="Online orders" subtitle="Weekly meal subscriptions: cutoff, kitchen and delivery" />
-        {!weeks.length ? <Alert severity="info">No menu weeks yet. Create one under Online → Weekly menu.</Alert> : (
+        {!weeks.length ? <Alert severity="info">No menu weeks yet. Create one under the Weekly menu tab.</Alert> : (
           <>
             <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ md: "center" }} sx={{ mb: 2 }}>
               <FormControl size="small" sx={{ minWidth: 280 }}>
@@ -127,7 +125,7 @@ const OnlineOrders = () => {
                 <Grid container spacing={1.5} sx={{ mb: 2 }}>
                   <Grid item xs={6} sm={4} md={2}><Tile label="Paid orders" value={data.summary.paid} /></Grid>
                   <Grid item xs={6} sm={4} md={2}><Tile label="Meals to cook" value={data.summary.meals} /></Grid>
-                  <Grid item xs={6} sm={4} md={2}><Tile label="Revenue (incl. tax)" value={cad(data.summary.revenue)} /></Grid>
+                  <Grid item xs={6} sm={4} md={2}><Tile label={`Revenue (incl. tax)${data.summary.discounts ? ` · codes −${cad(data.summary.discounts)}` : ""}`} value={cad(data.summary.revenue)} /></Grid>
                   <Grid item xs={6} sm={4} md={2}><Tile label="Not yet paid" value={data.summary.open} /></Grid>
                   <Grid item xs={6} sm={4} md={2}><Tile label="Payment failed" value={data.summary.failed} color={data.summary.failed ? "error.main" : undefined} /></Grid>
                   <Grid item xs={6} sm={4} md={2}><Tile label="Skipped" value={data.summary.skipped} /></Grid>
@@ -179,7 +177,10 @@ const OnlineOrders = () => {
                               </TableCell>
                               <TableCell>{o.zone_name}</TableCell>
                               <TableCell title={o.items.map((i) => `${i.qty} × ${i.name}`).join("\n")}>{o.status === "S" ? "-" : `${o.meals}${o.picked_by === "A" ? " (chef)" : ""}`}</TableCell>
-                              <TableCell>{o.status === "S" ? "-" : cad(o.total)}</TableCell>
+                              <TableCell>
+                                {o.status === "S" ? "-" : cad(o.total)}
+                                {o.promo_code && o.status !== "S" && <Typography variant="caption" display="block" color="success.main">{o.promo_code} − {cad(o.promo_discount)}</Typography>}
+                              </TableCell>
                               <TableCell><Chip size="small" color={STATUS[o.status][1]} label={STATUS[o.status][0]} /></TableCell>
                               <TableCell>
                                 {canEdit && o.status === "F" && (

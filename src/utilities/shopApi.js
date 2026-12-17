@@ -40,13 +40,15 @@ export const shopLogin = async (b) => { const r = await post("/shop/login", b, "
 export const shopMe = () => get("/shop/me", "Could not load your account");
 export const saveProfile = (b) => post("/shop/profile", b, "Could not save your details");
 export const changeShopPassword = (b) => post("/shop/password", b, "Could not change the password");
-export const startPlan = (plan_id, items) =>
-  post("/shop/start", { plan_id, items, success_url: `${base()}/meals/done`, cancel_url: `${base()}/meals/order` }, "Could not start the order");
+export const startPlan = (plan_id, items, promo_code) =>
+  post("/shop/start", { plan_id, items, promo_code: promo_code || undefined, success_url: `${base()}/meals/done`, cancel_url: `${base()}/meals/order` }, "Could not start the order");
 export const confirmPayment = (ref) => get(`/shop/pay/confirm?ref=${encodeURIComponent(ref)}`, "Could not confirm the payment");
 export const saveMeals = (delivery_date, items) => post("/shop/meals", { delivery_date, items }, "Could not save your meals");
 export const skipWeek = (delivery_date, skip = true) => post("/shop/skip", { delivery_date, skip }, "Could not update the week");
 export const manageSubscription = (b) => post("/shop/subscription", b, "Could not update your plan");
 export const updateCard = () => post("/shop/card", { success_url: `${base()}/meals/account?tab=plan`, cancel_url: `${base()}/meals/account?tab=plan` }, "Could not open the card page");
+export const checkPromo = (code, plan_id, items) => post("/shop/promo/check", { code, plan_id, items }, "Could not check the code");
+export const applyPromo = (delivery_date, code) => post("/shop/promo", { delivery_date, code }, "Could not apply the code");
 export const confirmCard = (ref) => get(`/shop/card/confirm?ref=${encodeURIComponent(ref)}`, "Could not save the card");
 
 export const DIET = { V: { label: "Veg", color: "success" }, N: { label: "Non-veg", color: "error" }, E: { label: "Egg", color: "warning" } };
@@ -61,17 +63,32 @@ export const niceDateTime = (d) => {
 };
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-/** Price for the week: dishes subtotal + delivery fee with GST/QST (same formula as the server). */
-export const priceFor = (subtotal, fee, tax) => {
-  const base = Number(subtotal || 0) + Number(fee || 0);
+/** Discount code amount on the meals (same rule as the server): percent or fixed amount, never more than the meals. */
+export const promoAmount = (promo, subtotal) => {
+  if (!promo) return 0;
+  const v = promo.discount_type === "A" ? Number(promo.discount_value) : (Number(subtotal) * Number(promo.discount_value)) / 100;
+  return r2(Math.max(0, Math.min(Number(subtotal), v)));
+};
+
+/**
+ * Price for the week (same formula as the server): meals after the plan discount, less a discount code,
+ * plus delivery, then GST/QST. regular = meals at regular prices (for the "Plan discount" line).
+ */
+export const priceFor = (subtotal, fee, tax, regular, promo) => {
+  const sub = r2(Number(subtotal || 0));
+  const promoOff = promoAmount(promo, sub);
+  const base = r2(sub - promoOff + Number(fee || 0));
   const gst = tax?.taxable === "Y" ? r2((base * Number(tax.gst_rate)) / 100) : 0;
   const qst = tax?.taxable === "Y" ? r2((base * Number(tax.qst_rate)) / 100) : 0;
-  return { subtotal: r2(Number(subtotal || 0)), fee: Number(fee || 0), gst, qst, total: r2(base + gst + qst) };
+  return {
+    regular: Math.max(r2(Number(regular ?? sub)), sub), subtotal: sub, promo: promoOff, promo_code: promo ? promo.promo_code : null,
+    fee: Number(fee || 0), gst, qst, total: r2(base + gst + qst),
+  };
 };
 
 export const PLAN_TYPE = {
   V: { label: "Veg", long: "Veg dishes", color: "#2e7d32", tint: "#edf7ee", blurb: "Paneer, dals, sambar and seasonal vegetable curries." },
-  N: { label: "Non-Veg", long: "Non-veg dishes", color: "#c62828", tint: "#fdecec", blurb: "Chicken, mutton, fish and egg curries, South Indian style." },
+  N: { label: "Non-Veg", long: "Non-veg dishes", color: "#c62828", tint: "#fdecec", blurb: "Chicken, mutton, fish and egg curries - Indian & Fusion." },
   C: { label: "Combo", long: "Mix veg & non-veg", color: "#e07800", tint: "#fff3e0", blurb: "Mix and match - pick any veg or non-veg dish from the week's menu." },
 };
 /** Can this dish be chosen in this plan? (same rule as the server) */
@@ -94,14 +111,15 @@ export const unitPrice = (plan, m) => {
 };
 /** Subtotal, meals and premium meals chosen. counts = { product_id: qty } */
 export const quote = (plan, menu, counts) => {
-  let subtotal = 0; let meals = 0; let costly = 0;
+  let subtotal = 0; let meals = 0; let costly = 0; let regular = 0;
   menu.forEach((m) => {
     const q = counts?.[m.product_id] || 0;
     if (!q) return;
     meals += q;
     if (m.costly === "Y") costly += q;
     subtotal += q * (unitPrice(plan, m) || 0);
+    regular += q * (m.price !== null && m.price !== undefined ? Number(m.price) : unitPrice(plan, m) || 0);
   });
   if (isFixed(plan)) subtotal = Number(plan.price) || 0;
-  return { subtotal: r2(subtotal), meals, costly };
+  return { subtotal: r2(subtotal), meals, costly, regular: Math.max(r2(regular), r2(subtotal)) };
 };

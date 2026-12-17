@@ -4,7 +4,6 @@ import {
   InputAdornment, InputLabel, MenuItem, Select, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from "@mui/material";
 import { CONFIG } from "../../config-global";
-import ResponsiveAppBar from "../../components/ResponsiveAppBar";
 import PageHeader from "../../components/PageHeader";
 import Loader from "../../components/Loader";
 import { useToast } from "../../components/ToastProvider";
@@ -69,12 +68,15 @@ const PlanDialog = ({ value, dishes, onClose, onSave }) => {
             </FormControl>
           </Grid>
           <Grid item xs={6} sm={4}><TextField fullWidth label="Meals per week" type="number" value={v.meals_per_week || ""} onChange={set("meals_per_week")} /></Grid>
-          {fixed ? (
+          {fixed && (
             <Grid item xs={6} sm={4}><TextField fullWidth label="Weekly price (CAD)" type="number" value={v.price || ""} onChange={set("price")} inputProps={{ step: 0.01, min: 0 }}
               InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment> }} helperText={Number(v.price) > 0 && meals ? `${cad(Number(v.price) / meals)} a meal` : "Fixed price for the week"} /></Grid>
-          ) : (
-            <Grid item xs={6} sm={4}><TextField fullWidth label="Discount off regular prices" type="number" value={v.discount_pct ?? 0} onChange={set("discount_pct")} InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }} /></Grid>
           )}
+          <Grid item xs={6} sm={4}><TextField fullWidth label={fixed ? "Discount off the weekly price" : "Discount off regular prices"} type="number" value={v.discount_pct ?? 0} onChange={set("discount_pct")}
+            InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }} inputProps={{ min: 0, max: 90 }}
+            helperText={fixed ? (pct > 0 && Number(v.price) > 0 ? `Customers pay ${cad(Number(v.price) * (1 - pct / 100))} a week` : "0 = no offer") : "Each dish, unless set below"} /></Grid>
+          <Grid item xs={12} sm={fixed ? 4 : 8}><TextField fullWidth label="Offer name (optional)" value={v.offer_label || ""} onChange={set("offer_label")} disabled={!pct}
+            inputProps={{ maxLength: 60 }} helperText={pct ? "Shown to customers with the discount, e.g. Diwali offer" : "Set a discount first"} /></Grid>
           <Grid item xs={12} sm={6}><TextField fullWidth label="Costly dishes allowed per week" type="number" value={v.max_costly} onChange={set("max_costly")} helperText={`Leave empty for no limit. e.g. 2 = at most 2 of the ${v.meals_per_week || "N"} meals can be costly dishes.`} /></Grid>
           <Grid item xs={6} sm={3}><TextField fullWidth label="Order on the page" type="number" value={v.sort_order ?? 0} onChange={set("sort_order")} /></Grid>
           <Grid item xs={6} sm={3}>
@@ -86,7 +88,7 @@ const PlanDialog = ({ value, dishes, onClose, onSave }) => {
           {fixed ? (
             <Grid item xs={12}>
               <Alert severity="info" sx={{ py: 0.5 }}>
-                Customers pay <b>{Number(v.price) > 0 ? cad(v.price) : "the weekly price"}</b> and choose any {meals || "N"} {v.plan_type === "N" ? "non-veg / egg" : "veg"} dishes from the week's menu{v.max_costly !== "" ? ` (at most ${v.max_costly} costly)` : ""}. Delivery and tax are added.
+                Customers pay <b>{Number(v.price) > 0 ? cad(Number(v.price) * (1 - pct / 100)) : "the weekly price"}</b>{pct > 0 && Number(v.price) > 0 ? ` (${cad(v.price)} less ${pct}%)` : ""} and choose any {meals || "N"} {v.plan_type === "N" ? "non-veg / egg" : "veg"} dishes from the week's menu{v.max_costly !== "" ? ` (at most ${v.max_costly} costly)` : ""}. Delivery and tax are added.
               </Alert>
             </Grid>
           ) : (<>
@@ -145,7 +147,9 @@ const Plans = ({ canEdit }) => {
               <TableCell><b>{p.plan_name}</b> <Typography component="span" variant="caption" color="text.secondary">{p.plan_id}</Typography></TableCell>
               <TableCell><Chip size="small" variant="outlined" color={TYPE[p.plan_type]?.[1]} label={TYPE[p.plan_type]?.[0] || p.plan_type} /></TableCell>
               <TableCell>{p.meals_per_week}</TableCell>
-              <TableCell>{p.plan_type !== "C" ? (Number(p.price) > 0 ? <b>{cad(p.price)} / week</b> : <Typography variant="caption" color="error">set the weekly price</Typography>)
+              <TableCell>{p.plan_type !== "C" ? (Number(p.price) > 0 ? (p.discount_pct > 0
+                  ? <><s>{cad(p.price)}</s> <b>{cad(p.offer_price)} / week</b><Typography variant="caption" display="block" color="success.main">{p.discount_pct}% off{p.offer_label ? ` · ${p.offer_label}` : ""}</Typography></>
+                  : <b>{cad(p.price)} / week</b>) : <Typography variant="caption" color="error">set the weekly price</Typography>)
                 : (() => { const n = Object.keys(p.overrides || {}).length; const base = p.discount_pct ? `${p.discount_pct}% off` : "Regular prices"; return n ? `${base} + ${n} dish discount${n === 1 ? "" : "s"}` : base; })()}</TableCell>
               <TableCell>{p.max_costly === null ? "No limit" : `${p.max_costly} of ${p.meals_per_week}`}</TableCell>
               <TableCell>{p.from_price === null ? <Typography variant="caption" color="warning.dark">{p.plan_type !== "C" ? "hidden - no price" : "no priced dishes"}</Typography> : p.plan_type !== "C" ? `${cad(p.from_price)} (${cad(p.from_per_meal)} / meal), any dish` : `from ${cad(p.from_price)} (${cad(p.from_per_meal)} / meal)`}</TableCell>
@@ -156,7 +160,7 @@ const Plans = ({ canEdit }) => {
         </TableBody>
       </Table></Card>
       <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-        Veg / Non-Veg plans: fixed weekly price, any dishes of that kind (costly limit applies). Combo plans: sum of the chosen dishes at regular price less the discount. Delivery and tax are added. Price changes apply to orders not yet charged.
+        Veg / Non-Veg plans: fixed weekly price, less the plan discount when an offer is running (0% = no offer), any dishes of that kind (costly limit applies). Combo plans: sum of the chosen dishes at regular price less the discount. Delivery and tax are added. Price changes apply to orders not yet charged.
       </Typography>
       <PlanDialog value={edit} dishes={dishes} onClose={() => setEdit(null)} onSave={save} />
     </>
@@ -261,8 +265,7 @@ const OnlineSetup = () => {
   const [tab, setTab] = useState("plans");
   return (
     <>
-      <ResponsiveAppBar />
-      <Box sx={{ p: 2, maxWidth: 1100, mx: "auto" }}>
+      <Box>
         <PageHeader title="Shop setup" subtitle="Plans, dish prices, delivery zones and settings for the online weekly meals" />
         <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ mb: 2 }}>
           <Tab value="plans" label="Plans" /><Tab value="prices" label="Dish prices" /><Tab value="zones" label="Delivery zones" /><Tab value="settings" label="Settings" />

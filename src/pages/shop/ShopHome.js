@@ -74,7 +74,8 @@ const ShopHome = () => {
         type: t, plans: ps, sizes: [...new Set(ps.map((p) => p.meals_per_week))].sort((a, b) => a - b),
         from: priced.length ? Math.min(...priced.map((p) => p.from_per_meal)) : null,
         fixed: t !== "C",
-        discount: t === "C" ? Math.max(0, ...ps.map((p) => p.discount_pct || 0)) : 0,
+        discount: Math.max(0, ...ps.map((p) => p.discount_pct || 0)),
+        offer: (ps.find((p) => p.discount_pct > 0 && p.offer_label) || {}).offer_label || null,
         costly: ps.find((p) => p.max_costly !== null),
       };
     }).filter(Boolean);
@@ -96,9 +97,13 @@ const ShopHome = () => {
       {/* ---------- hero ---------- */}
       <Grid container spacing={{ xs: 3, md: 6 }} alignItems="center" sx={{ pt: { xs: 1, sm: 4 }, pb: { xs: 4, sm: 6 } }}>
         <Grid item xs={12} md={6}>
-          {bestOff > 0 && <Chip label={`${bestOff}% off regular prices on Combo plans`} sx={{ bgcolor: "#fff1df", color: "#8a4a00", fontWeight: 700, mb: 2 }} />}
+          {bestOff > 0 && <Chip label={(() => {
+            const on = types.filter((t) => t.discount > 0);
+            const offer = on.find((t) => t.offer)?.offer;
+            return `${offer ? `${offer}: ` : ""}up to ${bestOff}% off ${on.length === types.length ? "all plans" : `${on.map((t) => PLAN_TYPE[t.type].label).join(" & ")} plans`}`;
+          })()} sx={{ bgcolor: "#fff1df", color: "#8a4a00", fontWeight: 700, mb: 2 }} />}
           <Typography component="h1" sx={{ fontFamily: SERIF, fontWeight: 800, fontSize: { xs: 38, sm: 54 }, lineHeight: 1.08 }}>
-            Real South Indian meals. <Box component="span" sx={{ color: BRAND }}>Cooked fresh every week.</Box>
+            Real Indian & Fusion meals. <Box component="span" sx={{ color: BRAND }}>Cooked fresh every week.</Box>
           </Typography>
           <Typography sx={{ fontSize: { xs: 17, sm: 19 }, color: "text.secondary", mt: 2, maxWidth: 520 }}>
             Choose Veg, Non-Veg or Combo (mix of both) meals from {shop.name}'s kitchen and get them delivered every {day}. Skip, pause or cancel any time.
@@ -155,14 +160,14 @@ const ShopHome = () => {
                 <Card sx={{ height: "100%", borderRadius: 4, borderTop: `6px solid ${T.color}`, position: "relative" }}>
                   <CardActionArea component={Link} to={`/meals/order?type=${t.type}`} sx={{ height: "100%" }}>
                     <CardContent sx={{ p: 3 }}>
-                      {t.discount > 0 && <Chip size="small" label={`Save ${t.discount}%`} sx={{ position: "absolute", top: 16, right: 16, bgcolor: T.tint, color: T.color, fontWeight: 800 }} />}
+                      {t.discount > 0 && <Chip size="small" label={`${t.offer ? `${t.offer} · ` : ""}Save ${t.discount}%`} sx={{ position: "absolute", top: 16, right: 16, bgcolor: T.tint, color: T.color, fontWeight: 800 }} />}
                       <Typography sx={{ fontFamily: SERIF, fontWeight: 800, fontSize: 30, color: T.color }}>{T.label}</Typography>
                       <Typography color="text.secondary" sx={{ minHeight: 48 }}>{T.blurb}</Typography>
                       <Typography sx={{ mt: 2 }}>
                         {t.from !== null ? <>{t.fixed ? "From" : "Starting from"} <Box component="span" sx={{ fontWeight: 800, fontSize: 26 }}>{cad(t.from)}</Box> a meal</> : "Prices coming soon"}
                       </Typography>
                       <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
-                        {t.fixed ? t.plans.map((p) => <Chip key={p.plan_id} label={`${p.meals_per_week} meals · ${cad(p.price)}`} variant="outlined" />)
+                        {t.fixed ? t.plans.map((p) => <Chip key={p.plan_id} label={<>{p.meals_per_week} meals · {p.list_price > p.price && <s style={{ opacity: 0.6 }}>{cad(p.list_price)}</s>} {cad(p.price)}</>} variant="outlined" />)
                           : t.sizes.map((n) => <Chip key={n} label={`${n} meals`} variant="outlined" />)}
                       </Stack>
                       {t.costly && <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1.5 }}>Premium dishes limited per week (e.g. {t.costly.max_costly} in {t.costly.plan_name}).</Typography>}
@@ -244,7 +249,7 @@ const ShopHome = () => {
       <Section eyebrow="Questions" title="Good to know">
         <Box sx={{ maxWidth: 760, mx: "auto" }}>
           {[["Is it a subscription?", `Yes - your plan renews every week so you never miss a delivery. You can change your dishes, skip a week, pause or cancel from your account before each week's order cutoff.`],
-            ["How is the price worked out?", `Veg and Non-Veg plans have one weekly price - choose any dishes of that kind (a few premium dishes may be limited). Combo plans add up the dishes you choose at their regular price${bestOff ? `, less up to ${bestOff}%` : ""}. Delivery and tax are added at checkout, and you see the total before you pay.`],
+            ["How is the price worked out?", `Veg and Non-Veg plans have one weekly price - choose any dishes of that kind (a few premium dishes may be limited). Combo plans add up the dishes you choose at their regular price, less the plan discount. When an offer is running, Veg and Non-Veg plans get a discount off the weekly price too. Delivery and tax are added at checkout, and you see the total before you pay.`],
             ["What are Premium dishes?", "Some dishes cost us more to make (for example paneer, mutton or fish). Your plan lets you pick a few of them each week - the menu shows how many."],
             ["When do I need to order?", week ? `For ${niceDate(week.delivery_date)}, order by ${niceDateTime(week.cutoff_at)}. Each week's menu has its own cutoff.` : "Each week's menu has an order cutoff a few days before delivery."],
             ["What if I don't choose my dishes?", "We fill your plan with the chef's picks for that week (Veg customers get veg dishes)."],

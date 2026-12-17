@@ -96,7 +96,7 @@ const SETUP = [
   { role: "admin", title: "Create logins for your team", where: "Master → Role and Master → User", hint: "Pick what each role can see, then give each person a User ID." },
   { role: "admin", title: "Load your products", where: "Master → Product list import", hint: "Upload your product list: code, unit, price, kitchen, Veg/Non-veg." },
   { role: "kitchen", title: "Load today's stock once", where: "Master → Opening stock import", hint: "One time only, so the stock starts from the right number." },
-  { role: "admin", title: "Set up the online shop", where: "Online → Shop setup", hint: "Plans, delivery areas and the hub branch.", online: true },
+  { role: "admin", title: "Set up the online shop", where: "Meals admin → Shop setup", hint: "Plans, delivery areas and the hub branch.", online: true },
 ];
 
 const ORDER_DAY = [
@@ -109,11 +109,11 @@ const ORDER_DAY = [
 ];
 
 const ONLINE_WEEK = [
-  { role: "ops", title: "Publish next week's menu", where: "Online → Weekly menu" },
-  { role: "customer", title: "Customers choose plan and meals, and pay", where: "Website /meals" },
-  { role: "ops", title: "At cut-off: run cut-off, send to kitchen", where: "Online → Online orders", hint: "Becomes a normal indent to each kitchen" },
-  { role: "kitchen", title: "Kitchen cooks and dispatches as usual", where: "Batches, Indents" },
-  { role: "ops", title: "Print packing slips, deliver, mark delivered", where: "Online → Online orders" },
+  { role: "ops", title: "Publish next week's menu", where: "Meals admin → Weekly menu" },
+  { role: "customer", title: "Customers choose plan and meals, and pay", where: "Website /meals", hint: "Promotion codes from Meals admin → Discount codes" },
+  { role: "ops", title: "At cut-off: run cut-off, send to kitchen", where: "Meals admin → Orders", hint: "Becomes a normal indent to each kitchen" },
+  { role: "kitchen", title: "Kitchen cooks and dispatches as usual", where: "Batches, Indents, Meals admin → Kitchen list", hint: "Order no., customer, dishes and quantities - no prices or addresses" },
+  { role: "ops", title: "Print packing slips, deliver, mark delivered", where: "Meals admin → Orders" },
 ];
 
 // ---------------------------------------------------------------- pieces
