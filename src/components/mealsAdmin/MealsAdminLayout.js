@@ -3,8 +3,9 @@ import { Alert, AppBar, Box, Button, Card, CardContent, IconButton, Menu, MenuIt
 import AccountCircle from "@mui/icons-material/AccountCircle";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { useUser, ROLE, canUse } from "../../utilities/UserContext";
+import { useUser, ROLE, canUse, rememberSignInPassword } from "../../utilities/UserContext";
 import { API_URL } from "../../utilities/service";
+import PasswordField from "../PasswordField";
 
 /**
  * Weekly Meals admin - its own site area (like the Tanjo Foods admin), separate from the staff Indent app.
@@ -38,6 +39,7 @@ const SignIn = () => {
     setBusy(true); setError("");
     try {
       const { data } = await axios.post(`${API_URL}/login`, { user: { user_id: v.user_id.trim(), pwd: v.pwd } });
+      if (data.user.must_change_pwd) rememberSignInPassword(v.pwd);
       login(data.user, data.token);
     } catch (err) {
       setError(err.response?.data?.message || "Could not reach the server. Please try again.");
@@ -51,7 +53,7 @@ const SignIn = () => {
           <Typography variant="h5" fontWeight={800}>Weekly Meals admin</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Sign in with your staff user ID</Typography>
           <TextField fullWidth label="User ID" autoComplete="username" autoCapitalize="none" sx={{ mb: 2 }} value={v.user_id} onChange={(e) => setV({ ...v, user_id: e.target.value })} />
-          <TextField fullWidth label="Password" type="password" autoComplete="current-password" sx={{ mb: 2 }} value={v.pwd} onChange={(e) => setV({ ...v, pwd: e.target.value })} />
+          <PasswordField fullWidth label="Password" autoComplete="current-password" sx={{ mb: 2 }} value={v.pwd} onChange={(e) => setV({ ...v, pwd: e.target.value })} />
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           <Button fullWidth size="large" type="submit" variant="contained" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</Button>
         </CardContent>
@@ -99,7 +101,7 @@ const MealsAdminLayout = ({ tab, children }) => {
             <MenuItem disabled sx={{ opacity: "1 !important" }}>{user.user_name} · {user.user_id}</MenuItem>
             {staffApp && <MenuItem component={Link} to="/" onClick={() => setAnchor(null)}>Open the staff app</MenuItem>}
             <MenuItem component={Link} to="/meals" target="_blank" onClick={() => setAnchor(null)}>View the customer site</MenuItem>
-            <MenuItem component={Link} to="/change-password" onClick={() => setAnchor(null)}>Change password</MenuItem>
+            <MenuItem component={Link} to="/change-password" state={{ from: location.pathname }} onClick={() => setAnchor(null)}>Change password</MenuItem>
             <MenuItem onClick={() => { setAnchor(null); logoutReset(); navigate("/meals/admin"); }}>Sign out</MenuItem>
           </Menu>
         </Toolbar>

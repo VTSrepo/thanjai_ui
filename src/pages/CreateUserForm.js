@@ -27,6 +27,7 @@ import { useNavigate, useLocation } from "react-router-dom"; // Import useNaviga
 import { createNewUser, getBranchLists, getRoles, updateUser } from "../utilities/service";
 import { useToast } from "../components/ToastProvider";
 import ResetPasswordDialog from "../components/ResetPasswordDialog";
+import PasswordField from "../components/PasswordField";
 
 // Radio label -> user type code (the user list shows these labels)
 const TYPE_CODE = { Admin: "A", "Operations Manager": "O", Kitchen: "K", Branch: "B", External: "X" };
@@ -441,13 +442,13 @@ function CreateUserForm() {
               />
 
               {!selectedRow ? (
-                <TextField
+                <PasswordField
                   label="Initial password"
                   name="pwd"
                   value={formData.pwd || ""}
                   onChange={handleChange}
                   fullWidth
-                  type="password"
+                  autoComplete="new-password"
                   helperText="At least 6 characters. The user can change it from the account menu."
                 />
               ) : (

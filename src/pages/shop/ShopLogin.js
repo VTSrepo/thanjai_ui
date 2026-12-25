@@ -3,6 +3,7 @@ import { Alert, Button, Card, CardContent, Stack, TextField, Typography } from "
 import { Link, useNavigate } from "react-router-dom";
 import ShopLayout from "../../components/shop/ShopLayout";
 import { shopLogin } from "../../utilities/shopApi";
+import PasswordField from "../../components/PasswordField";
 
 const ShopLogin = () => {
   const navigate = useNavigate();
@@ -20,7 +21,7 @@ const ShopLogin = () => {
         <Stack spacing={2}>
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label="E-mail" type="email" autoComplete="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />
-          <TextField label="Password" type="password" autoComplete="current-password" value={v.password}
+          <PasswordField label="Password" autoComplete="current-password" value={v.password}
             onChange={(e) => setV({ ...v, password: e.target.value })} onKeyDown={(e) => e.key === "Enter" && submit()} />
           <Button variant="contained" size="large" disabled={busy || !v.email || !v.password} onClick={submit}>Log in</Button>
           <Typography variant="body2" color="text.secondary">New here? <Link to="/meals/order">Start a plan</Link></Typography>

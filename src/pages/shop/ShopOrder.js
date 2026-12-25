@@ -9,6 +9,7 @@ import MealPicker from "../../components/shop/MealPicker";
 import AddressFields, { emptyAddress } from "../../components/shop/AddressFields";
 import Loader from "../../components/Loader";
 import BillLines from "../../components/shop/BillLines";
+import PasswordField from "../../components/PasswordField";
 import {
   PLAN_TYPE, cad, checkPromo, niceDate, niceDateTime, priceFor, quote, saveProfile, shopInfo, shopLogin, shopMe, shopSession, shopSignup, startPlan, isFixed,
 } from "../../utilities/shopApi";
@@ -206,7 +207,7 @@ const ShopOrder = () => {
             <Stack spacing={2}>
               <Grid container spacing={2}>
                 <Grid item xs={12} sm={6}><TextField fullWidth label="E-mail" type="email" autoComplete="email" value={acct.email} onChange={(e) => setAcct({ ...acct, email: e.target.value })} /></Grid>
-                <Grid item xs={12} sm={6}><TextField fullWidth label="Password (8+ characters)" type="password" autoComplete="new-password" value={acct.password} onChange={(e) => setAcct({ ...acct, password: e.target.value })} /></Grid>
+                <Grid item xs={12} sm={6}><PasswordField fullWidth label="Password (8+ characters)" autoComplete="new-password" value={acct.password} onChange={(e) => setAcct({ ...acct, password: e.target.value })} /></Grid>
               </Grid>
               <AddressFields value={acct} onChange={(v) => setAcct({ ...acct, ...v })} />
               <Stack direction="row" spacing={1} justifyContent="flex-end">
@@ -217,7 +218,7 @@ const ShopOrder = () => {
           ) : (
             <Stack spacing={2} sx={{ maxWidth: 420 }}>
               <TextField label="E-mail" type="email" autoComplete="email" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} />
-              <TextField label="Password" type="password" autoComplete="current-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })}
+              <PasswordField label="Password" autoComplete="current-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })}
                 onKeyDown={(e) => e.key === "Enter" && doLogin()} />
               <Stack direction="row" spacing={1}>
                 <Button onClick={() => go(1)}>Back</Button>

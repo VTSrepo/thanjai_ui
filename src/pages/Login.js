@@ -2,9 +2,10 @@ import React, { useState } from "react";
 import { Alert, Box, Button, Container, Link, TextField, Typography } from "@mui/material";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { useUser } from "../utilities/UserContext";
+import { useUser, rememberSignInPassword } from "../utilities/UserContext";
 import { API_URL } from "../utilities/service";
 import { landingFor } from "../utilities/routes";
+import PasswordField from "../components/PasswordField";
 
 const Login = () => {
   const { login } = useUser();
@@ -20,6 +21,7 @@ const Login = () => {
     setError("");
     try {
       const { data } = await axios.post(`${API_URL}/login`, { user: { user_id: username.trim(), pwd: password } });
+      if (data.user.must_change_pwd) rememberSignInPassword(password);
       login(data.user, data.token);
       navigate(data.user.must_change_pwd ? "/change-password" : landingFor(data.user), { replace: true });
     } catch (err) {
@@ -44,7 +46,7 @@ const Login = () => {
         </Box>
         <TextField label="User ID" fullWidth sx={{ mt: 2 }} value={username} autoComplete="username"
           autoCapitalize="none" onChange={(e) => setUsername(e.target.value)} />
-        <TextField label="Password" type="password" fullWidth sx={{ mt: 2 }} value={password}
+        <PasswordField label="Password" fullWidth sx={{ mt: 2 }} value={password}
           autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
         <Button variant="contained" fullWidth sx={{ mt: 2 }} type="submit" disabled={busy}>

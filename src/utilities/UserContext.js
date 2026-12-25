@@ -21,6 +21,13 @@ export const clearSession = () => {
   } catch (e) {}
 };
 
+// The password just used to sign in, kept in memory only (never stored) for one screen: when an admin reset forces a
+// password change, the Change password screen fills in the temporary password itself, so the browser cannot put a
+// different saved password there.
+let signInPassword = null;
+export const rememberSignInPassword = (p) => { signInPassword = p || null; };
+export const takeSignInPassword = () => { const p = signInPassword; signInPassword = null; return p; };
+
 // Role codes used across the app
 export const ROLE = { ADMIN: "A", OPS: "O", BRANCH: "B", KITCHEN: "K", EXTERNAL: "X" };
 export const USER_TYPE_LABEL = { A: "Admin", O: "Operations Manager", K: "Kitchen", B: "Branch", X: "External customer" };

@@ -25,7 +25,7 @@ export const Guard = ({ roles, screens, children }) => {
   const { user } = useUser();
   const location = useLocation();
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (user.must_change_pwd && location.pathname !== "/change-password") return <Navigate to="/change-password" replace />;
+  if (user.must_change_pwd && location.pathname !== "/change-password") return <Navigate to="/change-password" replace state={{ from: location.pathname }} />;
   const limited = (roles && roles.length) || (screens && screens.length);
   const allowed = !limited || user.user_type === ROLE.ADMIN || (roles || []).includes(user.user_type)
     || (screens || []).some((s) => canUse(user, s));

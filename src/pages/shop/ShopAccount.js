@@ -15,6 +15,7 @@ import {
 } from "../../utilities/shopApi";
 import { TestModeNote, PromoBox } from "./ShopOrder";
 import BillLines from "../../components/shop/BillLines";
+import PasswordField from "../../components/PasswordField";
 
 const STATUS_COLOR = { O: "info", P: "warning", C: "success", F: "error", K: "success", D: "default", S: "default", X: "default" };
 const SUB_LABEL = { A: "Active", P: "Paused", N: "Awaiting first payment", C: "Cancelled" };
@@ -289,8 +290,8 @@ const Details = ({ me, reload }) => {
       <Card><CardContent>
         <Typography fontWeight={700} sx={{ mb: 2 }}>Change password</Typography>
         <Grid container spacing={2}>
-          <Grid item xs={12} sm={6}><TextField fullWidth type="password" label="Current password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Grid>
-          <Grid item xs={12} sm={6}><TextField fullWidth type="password" label="New password (8+ characters)" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Grid>
+          <Grid item xs={12} sm={6}><PasswordField fullWidth label="Current password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Grid>
+          <Grid item xs={12} sm={6}><PasswordField fullWidth label="New password (8+ characters)" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Grid>
         </Grid>
         <Button variant="outlined" sx={{ mt: 2 }} disabled={!pw.current_password || pw.new_password.length < 8} onClick={changePw}>Change password</Button>
       </CardContent></Card>
