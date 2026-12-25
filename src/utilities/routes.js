@@ -12,6 +12,18 @@ const FIRST_SCREENS = [
   [["R_PRODUCTION"], "/reports"], [["R_INDENT"], "/indent"], [["R_INVOICES"], "/invoices"], [["R_BATCH"], "/batch-reports"],
 ];
 
+/** First staff-app page (not Meals admin) the role can open, or null - for the "Open the staff app" link in Meals admin. */
+export const staffHomeFor = (user) => {
+  if (!user) return null;
+  if (user.user_type === ROLE.ADMIN || canUse(user, "DASHBOARD")) return "/admin";
+  if ([ROLE.BRANCH, ROLE.EXTERNAL].includes(user.user_type)) return "/home";
+  if (user.user_type === ROLE.KITCHEN) return "/indents";
+  if (canUse(user, "BATCHES")) return "/batches";
+  if (canUse(user, "INDENTS")) return "/indents";
+  const hit = FIRST_SCREENS.find(([sc, path]) => path !== "/meals/admin" && sc.some((x) => canUse(user, x)));
+  return hit ? hit[1] : null;
+};
+
 // First screen after login
 export const landingFor = (user) => {
   switch (user?.user_type) {

@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useUser, ROLE, canUse, rememberSignInPassword } from "../../utilities/UserContext";
 import { API_URL } from "../../utilities/service";
+import { staffHomeFor } from "../../utilities/routes";
 import PasswordField from "../PasswordField";
 
 /**
@@ -79,7 +80,7 @@ const MealsAdminLayout = ({ tab, children }) => {
     </Box>
   );
   if (!tabs.some((t) => t.key === tab)) return <Navigate to={`/meals/admin/${tabs[0].key}`} replace />;
-  const staffApp = ["DASHBOARD", "HOME", "INDENTS", "BATCHES", "PAYMENTS"].some((s) => canUse(user, s)) || user.user_type === ROLE.ADMIN;
+  const staffApp = staffHomeFor(user); // first staff-app page the role can open (e.g. Product Master), or null
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "#f6f2ec" }}>
       <AppBar position="sticky" elevation={0} sx={{ bgcolor: BRAND }}>
@@ -95,11 +96,18 @@ const MealsAdminLayout = ({ tab, children }) => {
             </Tabs>
           )}
           {phone && <Box sx={{ flexGrow: 1 }} />}
+          {staffApp && (
+            <Button component={Link} to={staffApp} color="inherit" size="small" variant="outlined"
+              sx={{ borderColor: "rgba(255,255,255,.5)", whiteSpace: "nowrap", flexShrink: 0 }}>
+              {staffApp === "/product-master" ? "Product Master" : "Staff app"}
+            </Button>
+          )}
           <Typography variant="body2" noWrap sx={{ display: { xs: "none", sm: "block" }, opacity: 0.9 }}>{user.user_name}</Typography>
           <IconButton color="inherit" aria-label="Account" onClick={(e) => setAnchor(e.currentTarget)}><AccountCircle /></IconButton>
           <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
             <MenuItem disabled sx={{ opacity: "1 !important" }}>{user.user_name} · {user.user_id}</MenuItem>
-            {staffApp && <MenuItem component={Link} to="/" onClick={() => setAnchor(null)}>Open the staff app</MenuItem>}
+            {staffApp && <MenuItem component={Link} to={staffApp} onClick={() => setAnchor(null)}>Open the staff app</MenuItem>}
+            {canUse(user, "M_PRODUCT") && <MenuItem component={Link} to="/product-master" onClick={() => setAnchor(null)}>Product Master</MenuItem>}
             <MenuItem component={Link} to="/meals" target="_blank" onClick={() => setAnchor(null)}>View the customer site</MenuItem>
             <MenuItem component={Link} to="/change-password" state={{ from: location.pathname }} onClick={() => setAnchor(null)}>Change password</MenuItem>
             <MenuItem onClick={() => { setAnchor(null); logoutReset(); navigate("/meals/admin"); }}>Sign out</MenuItem>
