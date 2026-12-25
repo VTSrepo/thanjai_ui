@@ -2,6 +2,16 @@ import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useUser, ROLE, canUse } from "./UserContext";
 
+// Pages tried in order when the role has no Dashboard / Batches / Indents
+const FIRST_SCREENS = [
+  [["SUB_ORDERS", "SUB_SETUP", "SUB_CUSTOMERS", "SUB_KITCHEN"], "/meals/admin"],
+  [["RES_BOOKINGS"], "/reservations"], [["RES_SETUP"], "/reservations/setup"], [["RES_REPORTS"], "/reservations/reports"],
+  [["PAYMENTS"], "/payments"], [["INVENTORY"], "/inventory"], [["TIMESHEET"], "/ts"],
+  [["M_PRODUCT"], "/product-master"], [["M_USER"], "/user"], [["M_EMPLOYEE"], "/employee"], [["M_BRANCH"], "/branch"],
+  [["M_CATEGORY"], "/category"], [["M_ROLE"], "/roles"], [["STOCK_IMPORT"], "/stock-import"],
+  [["R_PRODUCTION"], "/reports"], [["R_INDENT"], "/indent"], [["R_INVOICES"], "/invoices"], [["R_BATCH"], "/batch-reports"],
+];
+
 // First screen after login
 export const landingFor = (user) => {
   switch (user?.user_type) {
@@ -12,7 +22,8 @@ export const landingFor = (user) => {
       if (canUse(user, "DASHBOARD")) return "/admin";
       if (canUse(user, "BATCHES")) return "/batches";
       if (canUse(user, "INDENTS")) return "/indents";
-      return "/change-password";
+      // otherwise the first screen the role can open (a role with only Meals + Product Master went to Change password)
+      return (FIRST_SCREENS.find(([sc]) => sc.some((x) => canUse(user, x))) || [null, "/change-password"])[1];
   }
 };
 
