@@ -9,9 +9,10 @@ import MealPicker from "../../components/shop/MealPicker";
 import AddressFields, { emptyAddress } from "../../components/shop/AddressFields";
 import Loader from "../../components/Loader";
 import BillLines from "../../components/shop/BillLines";
+import TopupStrip, { jumpToTopups } from "../../components/shop/TopupStrip";
 import PasswordField from "../../components/PasswordField";
 import {
-  PLAN_TYPE, cad, checkPromo, niceDate, niceDateTime, priceFor, quote, saveProfile, shopInfo, shopLogin, shopMe, shopSession, shopSignup, startPlan, isFixed,
+  PLAN_TYPE, cad, checkPromo, linesOf, niceDate, niceDateTime, priceFor, quote, saveProfile, shopInfo, shopLogin, shopMe, shopSession, shopSignup, startPlan, isFixed, topupTotal,
 } from "../../utilities/shopApi";
 
 const STEPS = ["Plan", "Meals", "Your details", "Review & pay"];
@@ -57,6 +58,7 @@ const ShopOrder = () => {
   const [busy, setBusy] = useState(false);
   const [promo, setPromo] = useState(null); // discount code checked by the server for the current selection
   const [promoErr, setPromoErr] = useState("");
+  const [topups, setTopups] = useState({}); // "Top up your order": { product_id: qty }
 
   const loadMe = async () => {
     if (!shopSession.token()) return null;
@@ -81,7 +83,10 @@ const ShopOrder = () => {
   const total = Object.values(counts).reduce((s, n) => s + n, 0);
   const tax = info ? { taxable: info.shop.taxable, gst_rate: info.shop.gst_rate, qst_rate: info.shop.qst_rate } : null;
   const q = quote(plan, info?.menu || [], counts);
-  const price = priceFor(q.subtotal, me?.zone?.delivery_fee, tax, q.regular, promo);
+  // top-ups still offered and not chosen as meals
+  const tops = Object.fromEntries(Object.entries(topups).filter(([id, n]) => n > 0 && !counts[id] && (info?.topups || []).some((t) => t.product_id === id)));
+  const topAmt = topupTotal(tops, info?.topups);
+  const price = priceFor(q.subtotal, me?.zone?.delivery_fee, tax, q.regular, promo, topAmt);
   const costlyOver = plan && plan.max_costly !== null && plan.max_costly !== undefined && q.costly > plan.max_costly;
   if (!info) return error ? <ShopLayout><Alert severity="error">{error}</Alert></ShopLayout> : <Loader />;
   const { shop, plans, week, menu } = info;
@@ -109,7 +114,7 @@ const ShopOrder = () => {
   };
   const pay = () => run(async () => {
     const items = Object.entries(counts).filter(([, n]) => n > 0).map(([product_id, qty]) => ({ product_id, qty }));
-    const r = await startPlan(plan.plan_id, items, promo?.promo_code);
+    const r = await startPlan(plan.plan_id, items, promo?.promo_code, linesOf(tops));
     window.location.assign(r.checkout_url);
   });
 
@@ -176,6 +181,7 @@ const ShopOrder = () => {
                 <Box sx={{ flexGrow: 1 }}>
                   <Typography>
                     <b>{plan.plan_name}</b> – chosen <b style={{ color: total === plan.meals_per_week ? "#2e7d32" : undefined }}>{total} of {plan.meals_per_week}</b> meals · <b>{cad(q.subtotal)}</b>
+                    {topAmt > 0 && <> + top-ups <b>{cad(topAmt)}</b></>}
                   </Typography>
                   {plan.max_costly !== null && <Typography variant="caption" sx={{ color: costlyOver ? "error.main" : "text.secondary" }}>Premium dishes: {q.costly} of {plan.max_costly} allowed</Typography>}
                 </Box>
@@ -187,12 +193,14 @@ const ShopOrder = () => {
                   </Stack>
                 )}
                 <Stack direction="row" spacing={1} justifyContent="flex-end">
+                  {total === plan.meals_per_week && (info.topups || []).length > 0 && <Button color="secondary" onClick={jumpToTopups}>Top up</Button>}
                   <Button onClick={() => go(0)}>Back</Button>
                   <Button variant="contained" disabled={total !== plan.meals_per_week || costlyOver} onClick={() => go(me ? 3 : 2)} sx={{ flexGrow: { xs: 1, sm: 0 } }}>Continue</Button>
                 </Stack>
               </Stack>
             </CardContent>
           </Card>
+          {total === plan.meals_per_week && <TopupStrip topups={info.topups} inMeals={counts} value={tops} onChange={setTopups} />}
           <MealPicker menu={menu} counts={counts} onChange={setCounts} meals={plan.meals_per_week} diet={plan.plan_type === "C" ? diet : ""} plan={plan} />
         </>
       )}
@@ -244,6 +252,7 @@ const ShopOrder = () => {
                 Regular prices. {isFixed(plan) ? `${plan.plan_name} is ${cad(plan.price)} a week for any ${plan.meals_per_week} dishes${plan.list_price > plan.price ? ` (${plan.discount_pct}% off ${cad(plan.list_price)})` : ""}` : plan.discount_pct > 0 ? `Your plan discount is taken off on the bill` : ""}
               </Typography>
               <Button size="small" sx={{ mt: 1 }} onClick={() => go(1)}>Change meals</Button>
+              <TopupStrip topups={info.topups} inMeals={counts} value={tops} onChange={setTopups} disabled={busy} />
             </CardContent></Card>
             <Card><CardContent>
               <Typography fontWeight={700}>Deliver to</Typography>

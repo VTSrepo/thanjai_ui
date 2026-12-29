@@ -6,7 +6,8 @@ import {
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import Loader from "../../components/Loader";
 import { useToast } from "../../components/ToastProvider";
-import { getSubDishes, importSubDishPrices, saveSubDishPricing, saveSubPlanDefaults } from "../../utilities/service";
+import { getSubDishes, importSubDishPrices, saveSubDishPricing, saveSubPlanDefaults, saveSubTopups } from "../../utilities/service";
+import TopupDatesDialog, { datesText } from "../../components/mealsAdmin/TopupDatesDialog";
 import { DIET, cad } from "../../utilities/shopApi";
 import { DishDialog } from "./OnlineMenu";
 
@@ -151,7 +152,7 @@ const defaultFor = (defaults) => (defaults.C === undefined ? 0 : defaults.C);
 const num = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
 
 /** One product row; price and discount save when the field is left, switches save at once. */
-const DishRow = ({ d, defaults, canEdit, onSave, onEdit }) => {
+const DishRow = ({ d, defaults, canEdit, onSave, onEdit, topupReady, onTopup, onTopupDates }) => {
   const [price, setPrice] = useState(d.price ?? "");
   const [disc, setDisc] = useState(d.dish_discount ?? "");
   useEffect(() => { setPrice(d.price ?? ""); setDisc(d.dish_discount ?? ""); }, [d.price, d.dish_discount]);
@@ -189,6 +190,16 @@ const DishRow = ({ d, defaults, canEdit, onSave, onEdit }) => {
       <TableCell>
         <Checkbox size="small" checked={d.costly === "Y"} disabled={!canEdit} onChange={(e) => onSave(d, { costly: e.target.checked ? "Y" : "N" })} inputProps={{ "aria-label": `Costly ${d.product_name}` }} />
       </TableCell>
+      {topupReady && (
+        <TableCell sx={{ whiteSpace: "nowrap" }}>
+          <Switch size="small" checked={d.topup === "Y"} disabled={!canEdit} onChange={(e) => onTopup(d, { topup: e.target.checked ? "Y" : "N" })} inputProps={{ "aria-label": `Eligible for Top-up ${d.product_name}` }} />
+          {d.topup === "Y" && (
+            <Button size="small" sx={{ minWidth: 0, px: 0.5, textTransform: "none" }} disabled={!canEdit} onClick={() => onTopupDates(d)}>
+              {datesText(d.topup_from, d.topup_until) || "no dates"}
+            </Button>
+          )}
+        </TableCell>
+      )}
       <TableCell>{canEdit && <Button size="small" onClick={() => onEdit(d)}>Details</Button>}</TableCell>
     </TableRow>
   );
@@ -227,12 +238,21 @@ const DishPrices = ({ canEdit }) => {
   const [tab, setTab] = useState("ON");
   const [diet, setDiet] = useState("");
   const [q, setQ] = useState("");
-  const load = useCallback(() => getSubDishes().then((r) => { setRows(r.dishes); setDefaults(r.defaults || {}); }).catch((e) => toast.error(e.message)), [toast]);
+  const [topupReady, setTopupReady] = useState(false);
+  const [dates, setDates] = useState(null);
+  const load = useCallback(() => getSubDishes().then((r) => { setRows(r.dishes); setDefaults(r.defaults || {}); setTopupReady(!!r.topup_ready); }).catch((e) => toast.error(e.message)), [toast]);
   useEffect(() => { load(); }, [load]);
   const save = async (d, change) => {
     const before = rows;
     setRows((rs) => rs.map((x) => (x.product_id === d.product_id ? { ...x, ...change } : x)));
     try { await saveSubDishPricing({ product_id: d.product_id, ...change }); } catch (e) { toast.error(e.message); setRows(before); }
+  };
+  // "Eligible for Top-up" switch and its dates - saved at once and logged (same as the Top-ups screen)
+  const saveTopup = async (d, change) => {
+    const before = rows;
+    setRows((rs) => rs.map((x) => (x.product_id === d.product_id ? { ...x, ...change } : x)));
+    try { const r = await saveSubTopups([{ product_id: d.product_id, ...change }]); if (r.saved) toast.success(`${change.topup === "N" ? "Top-up off" : "Top-up saved"}: ${d.product_name.toLowerCase()}`); }
+    catch (e) { toast.error(e.message); setRows(before); }
   };
   const list = useMemo(() => (rows || []).filter((d) => (tab === "ALL" || (tab === "ON" ? d.sub_enabled === "Y" : d.sub_enabled === "Y" && (d.price === null || !d.diet)))
     && (!diet || d.diet === diet || (diet === "N" && d.diet === "E"))
@@ -262,13 +282,15 @@ const DishPrices = ({ canEdit }) => {
         <TextField size="small" placeholder="Search name or code" value={q} onChange={(e) => setQ(e.target.value)} InputProps={{ startAdornment: <InputAdornment position="start">🔍</InputAdornment> }} />
       </Stack>
       <Card sx={{ overflowX: "auto" }}><Table size="small">
-        <TableHead><TableRow>{["Product", "Online", "Diet", "Regular price", "Own discount (blank = default)", "Combo price", "Costly", ""].map((h) => <TableCell key={h} sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{h}</TableCell>)}</TableRow></TableHead>
+        <TableHead><TableRow>{["Product", "Online", "Diet", "Regular price", "Own discount (blank = default)", "Combo price", "Costly", ...(topupReady ? ["Eligible for Top-up"] : []), ""].map((h) => <TableCell key={h} sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{h}</TableCell>)}</TableRow></TableHead>
         <TableBody>
-          {!list.length && <TableRow><TableCell colSpan={8} sx={{ color: "text.secondary" }}>{tab === "ON" ? 'No dishes on the online menu yet - open "All products" and switch Online on, or import the price list.' : "Nothing here."}</TableCell></TableRow>}
-          {list.map((d) => <DishRow key={d.product_id} d={d} defaults={defaults} canEdit={canEdit} onSave={save} onEdit={setEdit} />)}
+          {!list.length && <TableRow><TableCell colSpan={topupReady ? 9 : 8} sx={{ color: "text.secondary" }}>{tab === "ON" ? 'No dishes on the online menu yet - open "All products" and switch Online on, or import the price list.' : "Nothing here."}</TableCell></TableRow>}
+          {list.map((d) => <DishRow key={d.product_id} d={d} defaults={defaults} canEdit={canEdit} onSave={save} onEdit={setEdit} topupReady={topupReady} onTopup={saveTopup} onTopupDates={setDates} />)}
         </TableBody>
       </Table></Card>
       <DishDialog dish={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />
+      <TopupDatesDialog open={!!dates} title={dates ? `Top-up dates - ${dates.product_name.toLowerCase()}` : ""} from={dates?.topup_from} until={dates?.topup_until} applyLabel="Save dates"
+        onClose={() => setDates(null)} onApply={(v) => { saveTopup(dates, v); setDates(null); }} />
       <ImportDialog open={imp} onClose={() => setImp(false)} onDone={() => { setImp(false); load(); }} />
     </>
   );

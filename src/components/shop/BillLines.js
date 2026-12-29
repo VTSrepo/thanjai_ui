@@ -4,7 +4,7 @@ import { cad } from "../../utilities/shopApi";
 
 /**
  * The week's bill with every discount on its own line, so customers see what they save:
- *   Meals at regular price, Plan discount, Discount code, Delivery, GST, QST, Total (+ "You save").
+ *   Meals at regular price, Plan discount, Discount code, Top-ups, Delivery, GST, QST, Total (+ "You save").
  * Takes a checkout quote (priceFor) or a saved order from the server.
  */
 export const billOf = (p) => {
@@ -14,6 +14,7 @@ export const billOf = (p) => {
     regular, subtotal, planDiscount: Math.round((regular - subtotal) * 100) / 100,
     promoCode: p.promo_code || null, promo: Number(p.promo_discount ?? p.promo ?? 0),
     fee: Number(p.delivery_fee ?? p.fee ?? 0), gst: Number(p.gst_amount ?? p.gst ?? 0), qst: Number(p.qst_amount ?? p.qst ?? 0),
+    topups: Number(p.topup_amount ?? p.topups ?? 0),
     total: Number(p.total || 0),
   };
 };
@@ -35,6 +36,7 @@ const BillLines = ({ p, planLabel = "Plan discount", totalLabel = "Total this we
       {b.planDiscount > 0 && <Line small={small} label={planLabel} value={`− ${cad(b.planDiscount)}`} color={green} />}
       {b.promo > 0 && <Line small={small} label={`Discount code ${b.promoCode || ""}`.trim()} value={`− ${cad(b.promo)}`} color={green} />}
       {(b.planDiscount > 0 || b.promo > 0) && <Line small={small} label="Meals after discounts" value={cad(b.subtotal - b.promo)} />}
+      {b.topups > 0 && <Line small={small} label="Top-ups" value={cad(b.topups)} />}
       <Line small={small} label="Delivery" value={b.fee ? cad(b.fee) : "Free"} />
       {b.gst > 0 && <Line small={small} label="GST" value={cad(b.gst)} />}
       {b.qst > 0 && <Line small={small} label="QST" value={cad(b.qst)} />}

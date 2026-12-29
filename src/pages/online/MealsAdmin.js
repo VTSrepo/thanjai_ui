@@ -10,6 +10,7 @@ const PAGES = {
   kitchen: lazy(() => import("./OnlineKitchen")),
   menu: lazy(() => import("./OnlineMenu")),
   promos: lazy(() => import("./OnlinePromos")),
+  topups: lazy(() => import("./OnlineTopups")),
   customers: lazy(() => import("./OnlineCustomers")),
   setup: lazy(() => import("./OnlineSetup")),
 };

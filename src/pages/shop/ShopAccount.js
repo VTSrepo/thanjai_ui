@@ -11,8 +11,9 @@ import AddressFields, { emptyAddress } from "../../components/shop/AddressFields
 import Loader from "../../components/Loader";
 import { useToast } from "../../components/ToastProvider";
 import {
-  applyPromo, cad, changeShopPassword, confirmCard, manageSubscription, niceDate, niceDateTime, saveMeals, saveProfile, shopMe, shopSession, skipWeek, updateCard, PLAN_TYPE, quote,
+  applyPromo, cad, changeShopPassword, confirmCard, linesOf, manageSubscription, niceDate, niceDateTime, saveMeals, saveProfile, shopMe, shopSession, skipWeek, updateCard, PLAN_TYPE, quote,
 } from "../../utilities/shopApi";
+import TopupStrip, { jumpToTopups } from "../../components/shop/TopupStrip";
 import { TestModeNote, PromoBox } from "./ShopOrder";
 import BillLines from "../../components/shop/BillLines";
 import PasswordField from "../../components/PasswordField";
@@ -23,9 +24,11 @@ const SUB_LABEL = { A: "Active", P: "Paused", N: "Awaiting first payment", C: "C
 const OrderLines = ({ o }) => (
   <>
     {o.items.map((i) => (
-      <Stack key={i.product_id} direction="row" justifyContent="space-between">
-        <Typography variant="body2" sx={{ textTransform: "capitalize" }}>{i.name.toLowerCase()}</Typography>
-        <Typography variant="body2">× {i.qty}</Typography>
+      <Stack key={`${i.product_id}${i.topup ? "T" : ""}`} direction="row" justifyContent="space-between">
+        <Typography variant="body2" sx={{ textTransform: "capitalize" }}>
+          {i.name.toLowerCase()}{i.topup && <Typography component="span" variant="caption" sx={{ ml: 0.75, px: 0.75, borderRadius: 1, bgcolor: "#fff1df", color: "#8a5a00", textTransform: "none" }}>top-up</Typography>}
+        </Typography>
+        <Typography variant="body2">× {i.qty}{i.topup && i.unit_price ? ` · ${cad(i.qty * i.unit_price)}` : ""}</Typography>
       </Stack>
     ))}
   </>
@@ -37,11 +40,22 @@ const ThisWeek = ({ me, reload }) => {
   const { week, menu, subscription } = me;
   const order = week && me.orders.find((o) => o.delivery_date === week.delivery_date);
   const meals = order?.meals || subscription?.meals_per_week || 0;
-  const initial = useMemo(() => Object.fromEntries((order?.items || []).map((i) => [i.product_id, i.qty])), [order]);
+  const initial = useMemo(() => Object.fromEntries((order?.items || []).filter((i) => !i.topup).map((i) => [i.product_id, i.qty])), [order]);
+  const initialTops = useMemo(() => Object.fromEntries((order?.items || []).filter((i) => i.topup).map((i) => [i.product_id, i.qty])), [order]);
   const [counts, setCounts] = useState(initial);
+  const [topups, setTopups] = useState(initialTops);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => setCounts(initial), [initial]);
+  useEffect(() => setTopups(initialTops), [initialTops]);
+  const offered = me.topups || [];
+  // top-ups can be changed until the week is paid; a dish chosen as a meal is not a top-up as well
+  const topupsOpen = !order || ["O", "P", "F", "S"].includes(order.status);
+  const tops = Object.fromEntries(Object.entries(topups).filter(([id, n]) => n > 0 && !counts[id]));
+  const topAmt = Math.round(Object.entries(tops).reduce((n, [id, k]) => {
+    const t = offered.find((x) => x.product_id === id) || (order?.items || []).find((x) => x.topup && x.product_id === id);
+    return n + k * Number(t?.price ?? t?.unit_price ?? 0);
+  }, 0) * 100) / 100;
   const total = Object.values(counts).reduce((s, n) => s + n, 0);
   const plan = subscription?.plan || null;
   const q = quote(plan, menu || [], counts);
@@ -101,17 +115,19 @@ const ThisWeek = ({ me, reload }) => {
               <Card sx={{ position: "sticky", top: 64, zIndex: 2, mb: 2 }}><CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
                 <Stack direction="row" spacing={1} alignItems="center">
                   <Box sx={{ flexGrow: 1 }}>
-                    <Typography>Chosen <b>{total} of {meals}</b> · <b style={{ color: tooMuch ? "#c62828" : undefined }}>{cad(q.subtotal)}</b>{paid !== null ? ` (paid ${cad(paid)})` : ""}</Typography>
+                    <Typography>Chosen <b>{total} of {meals}</b> · <b style={{ color: tooMuch ? "#c62828" : undefined }}>{cad(q.subtotal)}</b>{paid !== null ? ` (paid ${cad(paid)})` : ""}{topAmt > 0 && <> + top-ups <b>{cad(topAmt)}</b></>}</Typography>
                     {plan?.max_costly !== null && plan?.max_costly !== undefined && <Typography variant="caption" sx={{ color: costlyOver ? "error.main" : "text.secondary" }}>Premium: {q.costly} of {plan.max_costly}</Typography>}
                     {tooMuch && <Typography variant="caption" color="error" display="block">This week is paid - choose dishes that total {cad(paid)} or less.</Typography>}
                   </Box>
-                  <Button onClick={() => { setCounts(initial); setEditing(false); }}>Cancel</Button>
+                  {topupsOpen && total === meals && offered.length > 0 && <Button color="secondary" onClick={jumpToTopups}>Top up</Button>}
+                  <Button onClick={() => { setCounts(initial); setTopups(initialTops); setEditing(false); }}>Cancel</Button>
                   <Button variant="contained" disabled={busy || total !== meals || tooMuch || costlyOver}
-                    onClick={() => run(() => saveMeals(week.delivery_date, Object.entries(counts).filter(([, n]) => n).map(([product_id, qty]) => ({ product_id, qty }))))}>
+                    onClick={() => run(() => saveMeals(week.delivery_date, linesOf(counts), topupsOpen ? linesOf(tops) : undefined))}>
                     Save meals
                   </Button>
                 </Stack>
               </CardContent></Card>
+              {topupsOpen && total === meals && <TopupStrip topups={offered} inMeals={counts} value={tops} onChange={setTopups} disabled={busy} />}
               <MealPicker menu={menu} counts={counts} onChange={setCounts} meals={meals} plan={plan} />
             </>
           ) : (
@@ -123,6 +139,8 @@ const ThisWeek = ({ me, reload }) => {
                   <PromoBox busy={busy} error={promoErr}
                     applied={order.promo_code ? { promo_code: order.promo_code } : null}
                     onApply={(code) => runPromo(code)} onRemove={() => runPromo("")} />
+                  <TopupStrip topups={offered} inMeals={initial} value={initialTops} disabled={busy}
+                    onChange={(v) => run(async () => { await saveMeals(week.delivery_date, linesOf(initial), linesOf(v)); return { message: "Top-ups updated" }; })} />
                 </Box>
               )}
               {order?.items.length ? <OrderLines o={order} /> : <Typography color="text.secondary">You haven't chosen yet. If you don't, we'll send the chef's picks{me.customer.diet_pref === "V" ? " (vegetarian)" : ""}.</Typography>}

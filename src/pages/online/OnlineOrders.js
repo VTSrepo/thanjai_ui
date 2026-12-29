@@ -40,7 +40,7 @@ const printSlips = async (week, orders, shopName) => {
     if (o.delivery_notes) doc.text(doc.splitTextToSize(`Note: ${o.delivery_notes}`, 128), 10, 54);
     let y = 66;
     doc.setFont(undefined, "bold"); doc.text(`Meals (${o.meals})`, 10, y); doc.setFont(undefined, "normal");
-    o.items.forEach((it) => { y += 7; doc.text(`${it.qty}  ×  ${it.name}`, 14, y); doc.rect(130, y - 4, 4, 4); });
+    o.items.forEach((it) => { y += 7; doc.text(`${it.qty}  ×  ${it.name}${it.topup ? "  (top-up)" : ""}`, 14, y); doc.rect(130, y - 4, 4, 4); });
   });
   if (!list.length) doc.text("No paid orders.", 10, 20);
   // route sheet
@@ -129,17 +129,29 @@ const OnlineOrders = () => {
                   <Grid item xs={6} sm={4} md={2}><Tile label="Not yet paid" value={data.summary.open} /></Grid>
                   <Grid item xs={6} sm={4} md={2}><Tile label="Payment failed" value={data.summary.failed} color={data.summary.failed ? "error.main" : undefined} /></Grid>
                   <Grid item xs={6} sm={4} md={2}><Tile label="Skipped" value={data.summary.skipped} /></Grid>
+                  <Grid item xs={6} sm={4} md={2}><Tile label="Via top-up (units)" value={data.summary.topup_units || 0} /></Grid>
+                  <Grid item xs={6} sm={4} md={2}><Tile label="Top-up revenue (before tax)" value={cad(data.summary.topup_revenue || 0)} /></Grid>
                 </Grid>
                 <Grid container spacing={2}>
                   <Grid item xs={12} md={4}>
                     <Card><CardContent>
-                      <Typography fontWeight={700} sx={{ mb: 1 }}>Kitchen totals (paid)</Typography>
+                      <Typography fontWeight={700} sx={{ mb: 1 }}>Sales by dish (paid)</Typography>
                       {!data.totals.length && <Typography variant="body2" color="text.secondary">No paid meals yet.</Typography>}
-                      {data.totals.map((t) => (
-                        <Stack key={t.product_id} direction="row" justifyContent="space-between" sx={{ py: 0.25 }}>
-                          <Typography variant="body2">{t.name}</Typography><Typography variant="body2" fontWeight={700}>{t.qty}</Typography>
-                        </Stack>
-                      ))}
+                      {data.totals.length > 0 && (
+                        <Table size="small" sx={{ "& td, & th": { px: 0.75 } }}>
+                          <TableHead><TableRow>{["Dish", "Units", "Via top-up", "Top-up revenue"].map((h) => <TableCell key={h} sx={{ fontWeight: 700 }} align={h === "Dish" ? "left" : "right"}>{h}</TableCell>)}</TableRow></TableHead>
+                          <TableBody>
+                            {data.totals.map((t) => (
+                              <TableRow key={t.product_id}>
+                                <TableCell>{t.name}</TableCell>
+                                <TableCell align="right"><b>{t.qty}</b></TableCell>
+                                <TableCell align="right">{t.topup_qty || ""}</TableCell>
+                                <TableCell align="right">{t.topup_qty ? cad(t.topup_revenue) : ""}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      )}
                     </CardContent></Card>
                   </Grid>
                   <Grid item xs={12} md={8}>

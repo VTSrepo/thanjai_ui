@@ -18,6 +18,7 @@ export const MEALS_TABS = [
   { key: "kitchen", label: "Kitchen list", screens: ["SUB_KITCHEN", "SUB_ORDERS"] },
   { key: "menu", label: "Weekly menu", screens: ["SUB_SETUP"] },
   { key: "promos", label: "Discount codes", screens: ["SUB_SETUP"] },
+  { key: "topups", label: "Top-ups", screens: ["SUB_SETUP"] },
   { key: "customers", label: "Subscribers", screens: ["SUB_CUSTOMERS"] },
   { key: "setup", label: "Shop setup", screens: ["SUB_SETUP"] },
 ];

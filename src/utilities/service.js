@@ -233,6 +233,8 @@ export const saveSubZone = (b) => post("/sub/zone", b, "Could not save the zone"
 export const getSubDishes = () => get(`/sub/dishes/${orgId()}`, "Could not load dishes");
 export const saveSubDish = (b) => post("/sub/dish", b, "Could not save the dish");
 export const saveSubDishPricing = (b) => post("/sub/dishes/pricing", b, "Could not save");
+export const getSubTopups = () => get(`/sub/topups/${orgId()}`, "Could not load the top-ups");
+export const saveSubTopups = (changes) => post("/sub/topups", { changes }, "Could not save the top-ups");
 export const saveSubPlanDefaults = (b) => post("/sub/plans/defaults", b, "Could not save the default discounts");
 export const importSubDishPrices = (b) => post("/sub/dishes/import", b, "Could not import the prices");
 export const getSubWeeks = () => get(`/sub/weeks/${orgId()}`, "Could not load menu weeks");

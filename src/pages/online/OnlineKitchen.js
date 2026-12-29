@@ -32,7 +32,7 @@ const printLabels = async (week, orders, totals, shopName) => {
     doc.setFontSize(13); doc.text(doc.splitTextToSize(o.customer_name || "", 88), 8, 28);
     doc.setFontSize(10); doc.setFont(undefined, "normal"); doc.text(`${o.meals} meals${o.picked_by === "A" ? " (chef's picks)" : ""}`, 8, 36);
     let yy = 44;
-    o.items.forEach((it) => { doc.rect(8, yy - 3.5, 4, 4); doc.text(`${it.qty} × ${title(it.name)}`.slice(0, 48), 15, yy); yy += 7; });
+    o.items.forEach((it) => { doc.rect(8, yy - 3.5, 4, 4); doc.text(`${it.qty} × ${title(it.name)}${it.topup ? " (top-up)" : ""}`.slice(0, 48), 15, yy); yy += 7; });
   });
   if (!orders.length) { doc.text("No paid orders.", 8, 20); }
   doc.save(`kitchen-${week.delivery_date}.pdf`);
@@ -98,7 +98,7 @@ const OnlineKitchen = () => {
                   {!data.totals.length && <Typography variant="body2" color="text.secondary">No paid meals yet.</Typography>}
                   {data.totals.map((t) => (
                     <Stack key={t.product_id} direction="row" justifyContent="space-between" sx={{ py: 0.5, borderBottom: 1, borderColor: "divider" }}>
-                      <Typography>{title(t.name)}</Typography><Typography fontWeight={800}>{t.qty}</Typography>
+                      <Typography>{title(t.name)}{t.topup_qty ? <Typography component="span" variant="caption" color="text.secondary"> (incl. {t.topup_qty} top-up)</Typography> : null}</Typography><Typography fontWeight={800}>{t.qty}</Typography>
                     </Stack>
                   ))}
                 </CardContent></Card>
@@ -113,7 +113,7 @@ const OnlineKitchen = () => {
                         <TableRow key={o.order_id} hover sx={{ verticalAlign: "top" }}>
                           <TableCell sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{o.order_id}</TableCell>
                           <TableCell>{o.customer_name}</TableCell>
-                          <TableCell>{o.items.map((i) => <div key={i.product_id}><b>{i.qty}</b> × {title(i.name)}</div>)}</TableCell>
+                          <TableCell>{o.items.map((i) => <div key={`${i.product_id}${i.topup ? "T" : ""}`}><b>{i.qty}</b> × {title(i.name)}{i.topup ? " (top-up)" : ""}</div>)}</TableCell>
                           <TableCell>{o.meals}{o.picked_by === "A" ? " (chef)" : ""}</TableCell>
                           <TableCell><Chip size="small" color={STATUS[o.status]?.[1]} label={STATUS[o.status]?.[0] || o.status_label} /></TableCell>
                         </TableRow>

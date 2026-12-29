@@ -40,10 +40,15 @@ export const shopLogin = async (b) => { const r = await post("/shop/login", b, "
 export const shopMe = () => get("/shop/me", "Could not load your account");
 export const saveProfile = (b) => post("/shop/profile", b, "Could not save your details");
 export const changeShopPassword = (b) => post("/shop/password", b, "Could not change the password");
-export const startPlan = (plan_id, items, promo_code) =>
-  post("/shop/start", { plan_id, items, promo_code: promo_code || undefined, success_url: `${base()}/meals/done`, cancel_url: `${base()}/meals/order` }, "Could not start the order");
+export const startPlan = (plan_id, items, promo_code, topups) =>
+  post("/shop/start", { plan_id, items, promo_code: promo_code || undefined, topups: topups && topups.length ? topups : undefined, success_url: `${base()}/meals/done`, cancel_url: `${base()}/meals/order` }, "Could not start the order");
 export const confirmPayment = (ref) => get(`/shop/pay/confirm?ref=${encodeURIComponent(ref)}`, "Could not confirm the payment");
-export const saveMeals = (delivery_date, items) => post("/shop/meals", { delivery_date, items }, "Could not save your meals");
+// topups: [{product_id, qty}] replaces the week's top-ups; leave it out to keep them as they are
+export const saveMeals = (delivery_date, items, topups) => post("/shop/meals", { delivery_date, items, ...(topups ? { topups } : {}) }, "Could not save your meals");
+/** { product_id: qty } -> [{product_id, qty}] */
+export const linesOf = (counts) => Object.entries(counts || {}).filter(([, n]) => n > 0).map(([product_id, qty]) => ({ product_id, qty }));
+/** Top-ups at their own price (no plan discount, no discount code) */
+export const topupTotal = (topups, list) => r2((list || []).reduce((n, t) => n + (topups?.[t.product_id] || 0) * Number(t.price || 0), 0));
 export const skipWeek = (delivery_date, skip = true) => post("/shop/skip", { delivery_date, skip }, "Could not update the week");
 export const manageSubscription = (b) => post("/shop/subscription", b, "Could not update your plan");
 export const updateCard = () => post("/shop/card", { success_url: `${base()}/meals/account?tab=plan`, cancel_url: `${base()}/meals/account?tab=plan` }, "Could not open the card page");
@@ -74,14 +79,14 @@ export const promoAmount = (promo, subtotal) => {
  * Price for the week (same formula as the server): meals after the plan discount, less a discount code,
  * plus delivery, then GST/QST. regular = meals at regular prices (for the "Plan discount" line).
  */
-export const priceFor = (subtotal, fee, tax, regular, promo) => {
+export const priceFor = (subtotal, fee, tax, regular, promo, topups = 0) => {
   const sub = r2(Number(subtotal || 0));
   const promoOff = promoAmount(promo, sub);
-  const base = r2(sub - promoOff + Number(fee || 0));
+  const base = r2(sub - promoOff + Number(topups || 0) + Number(fee || 0));
   const gst = tax?.taxable === "Y" ? r2((base * Number(tax.gst_rate)) / 100) : 0;
   const qst = tax?.taxable === "Y" ? r2((base * Number(tax.qst_rate)) / 100) : 0;
   return {
-    regular: Math.max(r2(Number(regular ?? sub)), sub), subtotal: sub, promo: promoOff, promo_code: promo ? promo.promo_code : null,
+    regular: Math.max(r2(Number(regular ?? sub)), sub), subtotal: sub, promo: promoOff, promo_code: promo ? promo.promo_code : null, topup_amount: r2(Number(topups || 0)),
     fee: Number(fee || 0), gst, qst, total: r2(base + gst + qst),
   };
 };
