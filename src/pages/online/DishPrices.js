@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert, Autocomplete, Box, Button, Card, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
+  Alert, Autocomplete, Box, Button, Card, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
   InputAdornment, Stack, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from "@mui/material";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
@@ -148,7 +148,8 @@ const ImportDialog = ({ open, onClose, onDone }) => {
 };
 
 const DIET_OPTS = [["", "-"], ["V", "Veg"], ["N", "Non-veg"], ["E", "Egg"]];
-const defaultFor = (defaults) => (defaults.C === undefined ? 0 : defaults.C);
+// default discount: Combo plans for COMBO-category dishes, Mix Curry plans for the rest
+const defaultFor = (defaults, d) => { const v = d && d.combo ? defaults.M : defaults.C; return v === undefined ? 0 : v; };
 const num = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
 
 /** One product row; price and discount save when the field is left, switches save at once. */
@@ -156,14 +157,16 @@ const DishRow = ({ d, defaults, canEdit, onSave, onEdit, topupReady, onTopup, on
   const [price, setPrice] = useState(d.price ?? "");
   const [disc, setDisc] = useState(d.dish_discount ?? "");
   useEffect(() => { setPrice(d.price ?? ""); setDisc(d.dish_discount ?? ""); }, [d.price, d.dish_discount]);
-  const def = defaultFor(defaults);
+  const def = defaultFor(defaults, d);
   const pct = num(disc) !== null ? num(disc) : def;
   const after = num(price) !== null && pct !== undefined ? num(price) * (1 - pct / 100) : null;
   const blurSave = (field, value, old) => { if (String(value ?? "") !== String(old ?? "")) onSave(d, { [field]: value === "" ? null : value }); };
   return (
     <TableRow hover sx={{ opacity: d.sub_enabled === "Y" ? 1 : 0.75 }}>
       <TableCell sx={{ minWidth: 200 }}>
-        <Typography fontWeight={600} sx={{ textTransform: "capitalize" }}>{d.product_name.toLowerCase()}</Typography>
+        <Typography fontWeight={600} sx={{ textTransform: "capitalize" }}>
+          {d.product_name.toLowerCase()}{!!d.combo && <Chip size="small" label="COMBO" color="secondary" variant="outlined" sx={{ ml: 1, height: 20, fontSize: 11 }} />}
+        </Typography>
         <Typography variant="caption" color="text.secondary">{d.product_id}{d.short_code ? ` · ${d.short_code}` : ""}</Typography>
       </TableCell>
       <TableCell>
@@ -205,23 +208,25 @@ const DishRow = ({ d, defaults, canEdit, onSave, onEdit, topupReady, onTopup, on
   );
 };
 
-/** Default discount for Combo plans (Veg / Non-Veg plans have a fixed weekly price, set under Plans). */
+/** Default discount for the plans priced per dish: Mix Curry and Combo (Veg / Non-Veg Curry plans have a fixed weekly price, set under Plans). */
 const Defaults = ({ defaults, canEdit, onSaved }) => {
   const toast = useToast();
-  const [v, setV] = useState({ C: "" });
-  useEffect(() => setV({ C: defaults.C ?? 0 }), [defaults]);
+  const [v, setV] = useState({ C: "", M: "" });
+  useEffect(() => setV({ C: defaults.C ?? 0, M: defaults.M ?? 0 }), [defaults]);
   const save = async () => {
-    try { const r = await saveSubPlanDefaults({ C: v.C }); toast.success(r.message); onSaved(); } catch (e) { toast.error(e.message); }
+    try { const r = await saveSubPlanDefaults({ C: v.C, M: v.M }); toast.success(r.message); onSaved(); } catch (e) { toast.error(e.message); }
   };
   return (
     <Card sx={{ p: 2, mb: 2 }}>
-      <Typography fontWeight={700} sx={{ mb: 1 }}>Combo default discount</Typography>
+      <Typography fontWeight={700} sx={{ mb: 1 }}>Default discounts (plans priced per dish)</Typography>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "center" }}>
-        <TextField size="small" label="Combo plans" type="number" value={v.C} disabled={!canEdit} onChange={(e) => setV({ ...v, C: e.target.value })} sx={{ width: 150 }}
+        <TextField size="small" label="Mix Curry plans" type="number" value={v.C} disabled={!canEdit} onChange={(e) => setV({ ...v, C: e.target.value })} sx={{ width: 150 }}
+          InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }} />
+        <TextField size="small" label="Combo plans" type="number" value={v.M} disabled={!canEdit} onChange={(e) => setV({ ...v, M: e.target.value })} sx={{ width: 150 }}
           InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }} />
         {canEdit && <Button variant="contained" onClick={save}>Save defaults</Button>}
         <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
-          Taken off every dish's regular price in Combo plans (customer mixes veg and non-veg). Enter a dish's own % in the list to override it. Veg / Non-Veg plans have a fixed weekly price - set it under Plans.
+          Taken off every dish's regular price - Mix Curry plans for curries, Combo plans for dishes in the COMBO category (Product Master). Enter a dish's own % in the list to override it. Veg / Non-Veg Curry plans have a fixed weekly price - set it under Plans.
         </Typography>
       </Stack>
     </Card>
@@ -282,7 +287,7 @@ const DishPrices = ({ canEdit }) => {
         <TextField size="small" placeholder="Search name or code" value={q} onChange={(e) => setQ(e.target.value)} InputProps={{ startAdornment: <InputAdornment position="start">🔍</InputAdornment> }} />
       </Stack>
       <Card sx={{ overflowX: "auto" }}><Table size="small">
-        <TableHead><TableRow>{["Product", "Online", "Diet", "Regular price", "Own discount (blank = default)", "Combo price", "Costly", ...(topupReady ? ["Eligible for Top-up"] : []), ""].map((h) => <TableCell key={h} sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{h}</TableCell>)}</TableRow></TableHead>
+        <TableHead><TableRow>{["Product", "Online", "Diet", "Regular price", "Own discount (blank = default)", "Plan price", "Costly", ...(topupReady ? ["Eligible for Top-up"] : []), ""].map((h) => <TableCell key={h} sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{h}</TableCell>)}</TableRow></TableHead>
         <TableBody>
           {!list.length && <TableRow><TableCell colSpan={topupReady ? 9 : 8} sx={{ color: "text.secondary" }}>{tab === "ON" ? 'No dishes on the online menu yet - open "All products" and switch Online on, or import the price list.' : "Nothing here."}</TableCell></TableRow>}
           {list.map((d) => <DishRow key={d.product_id} d={d} defaults={defaults} canEdit={canEdit} onSave={save} onEdit={setEdit} topupReady={topupReady} onTopup={saveTopup} onTopupDates={setDates} />)}

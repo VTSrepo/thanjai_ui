@@ -92,18 +92,25 @@ export const priceFor = (subtotal, fee, tax, regular, promo, topups = 0) => {
 };
 
 export const PLAN_TYPE = {
-  V: { label: "Veg", long: "Veg dishes", color: "#2e7d32", tint: "#edf7ee", blurb: "Paneer, dals, sambar and seasonal vegetable curries." },
-  N: { label: "Non-Veg", long: "Non-veg dishes", color: "#c62828", tint: "#fdecec", blurb: "Chicken, mutton, fish and egg curries - Indian & Fusion." },
-  C: { label: "Combo", long: "Mix veg & non-veg", color: "#e07800", tint: "#fff3e0", blurb: "Mix and match - pick any veg or non-veg dish from the week's menu." },
+  V: { label: "Veg Curry", long: "Veg curries", color: "#2e7d32", tint: "#edf7ee", blurb: "Paneer, dals, sambar and seasonal vegetable curries." },
+  N: { label: "Non-Veg Curry", long: "Non-veg curries", color: "#c62828", tint: "#fdecec", blurb: "Chicken, mutton, fish and egg curries - Indian & Fusion." },
+  C: { label: "Mix Curry", long: "Mix veg & non-veg curries", color: "#e07800", tint: "#fff3e0", blurb: "Mix and match - pick any veg or non-veg curry from the week's menu." },
+  M: { label: "Combo", long: "Combo meals", color: "#6a1b9a", tint: "#f4ecf8", blurb: "Complete combo meals from the week's menu, with the plan discount taken off." },
 };
-/** Can this dish be chosen in this plan? (same rule as the server) */
+export const PLAN_ORDER = ["V", "N", "C", "M"];
+/** Can this dish be chosen in this plan? (same rule as the server) Combo plans: COMBO-category dishes only; curry plans leave them out. */
 export const allowedIn = (plan, m) => {
   if (!plan) return true;
+  const combo = !!Number(m.combo || 0);
+  if (plan.plan_type === "M") return combo;
+  if (combo) return false;
   if (plan.plan_type === "C") return true;
   return plan.plan_type === "V" ? m.diet === "V" : ["N", "E"].includes(m.diet);
 };
+/** Veg Curry plans are offered veg top-ups only; every other plan all of them. */
+export const topupFor = (plan, t) => !plan || plan.plan_type !== "V" || t.diet === "V";
 /** One meal of this dish in this plan, after the plan's (or the dish's own) discount. */
-/** Veg / Non-Veg plans have a fixed weekly price; Combo plans are priced by the dishes chosen. */
+/** Veg / Non-Veg Curry plans have a fixed weekly price; Mix Curry and Combo plans are priced by the dishes chosen. */
 export const isFixed = (plan) => !!plan && (plan.plan_type === "V" || plan.plan_type === "N");
 export const unitPrice = (plan, m) => {
   if (isFixed(plan)) return Number(plan.price) > 0 ? r2(Number(plan.price) / plan.meals_per_week) : null;

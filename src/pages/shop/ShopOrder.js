@@ -12,7 +12,7 @@ import BillLines from "../../components/shop/BillLines";
 import TopupStrip, { jumpToTopups } from "../../components/shop/TopupStrip";
 import PasswordField from "../../components/PasswordField";
 import {
-  PLAN_TYPE, cad, checkPromo, linesOf, niceDate, niceDateTime, priceFor, quote, saveProfile, shopInfo, shopLogin, shopMe, shopSession, shopSignup, startPlan, isFixed, topupTotal,
+  PLAN_ORDER, PLAN_TYPE, topupFor, cad, checkPromo, linesOf, niceDate, niceDateTime, priceFor, quote, saveProfile, shopInfo, shopLogin, shopMe, shopSession, shopSignup, startPlan, isFixed, topupTotal,
 } from "../../utilities/shopApi";
 
 const STEPS = ["Plan", "Meals", "Your details", "Review & pay"];
@@ -83,9 +83,10 @@ const ShopOrder = () => {
   const total = Object.values(counts).reduce((s, n) => s + n, 0);
   const tax = info ? { taxable: info.shop.taxable, gst_rate: info.shop.gst_rate, qst_rate: info.shop.qst_rate } : null;
   const q = quote(plan, info?.menu || [], counts);
-  // top-ups still offered and not chosen as meals
-  const tops = Object.fromEntries(Object.entries(topups).filter(([id, n]) => n > 0 && !counts[id] && (info?.topups || []).some((t) => t.product_id === id)));
-  const topAmt = topupTotal(tops, info?.topups);
+  // top-ups offered for this plan (Veg Curry: veg only) and not chosen as meals
+  const offered = (info?.topups || []).filter((t) => topupFor(plan, t));
+  const tops = Object.fromEntries(Object.entries(topups).filter(([id, n]) => n > 0 && !counts[id] && offered.some((t) => t.product_id === id)));
+  const topAmt = topupTotal(tops, offered);
   const price = priceFor(q.subtotal, me?.zone?.delivery_fee, tax, q.regular, promo, topAmt);
   const costlyOver = plan && plan.max_costly !== null && plan.max_costly !== undefined && q.costly > plan.max_costly;
   if (!info) return error ? <ShopLayout><Alert severity="error">{error}</Alert></ShopLayout> : <Loader />;
@@ -129,12 +130,12 @@ const ShopOrder = () => {
         <>
           <Typography fontWeight={700} sx={{ mb: 1.5 }}>1. What would you like?</Typography>
           <Grid container spacing={2} sx={{ mb: 3 }}>
-            {["V", "N", "C"].filter((t) => plans.some((p) => p.plan_type === t)).map((t) => {
+            {PLAN_ORDER.filter((t) => plans.some((p) => p.plan_type === t)).map((t) => {
               const T = PLAN_TYPE[t];
               const from = Math.min(...plans.filter((p) => p.plan_type === t && p.from_per_meal !== null).map((p) => p.from_per_meal));
               const sel = type === t;
               return (
-                <Grid item xs={12} sm={4} key={t}>
+                <Grid item xs={12} sm={6} md={3} key={t}>
                   <Card sx={{ height: "100%", borderRadius: 3, border: 2, borderColor: sel ? T.color : "divider", bgcolor: sel ? T.tint : "#fff" }}>
                     <CardActionArea sx={{ height: "100%" }} onClick={() => { setType(t); setPlan(null); setCounts({}); }}>
                       <CardContent>
@@ -185,7 +186,7 @@ const ShopOrder = () => {
                   </Typography>
                   {plan.max_costly !== null && <Typography variant="caption" sx={{ color: costlyOver ? "error.main" : "text.secondary" }}>Premium dishes: {q.costly} of {plan.max_costly} allowed</Typography>}
                 </Box>
-                {plan.plan_type === "C" && (
+                {!isFixed(plan) && (
                   <Stack direction="row" spacing={1}>
                     {[["", "All"], ["V", "Veg"], ["N", "Non-veg"]].map(([v, l]) => (
                       <Chip key={l} label={l} onClick={() => setDiet(v)} color={diet === v ? "primary" : "default"} variant={diet === v ? "filled" : "outlined"} />
@@ -193,15 +194,15 @@ const ShopOrder = () => {
                   </Stack>
                 )}
                 <Stack direction="row" spacing={1} justifyContent="flex-end">
-                  {total === plan.meals_per_week && (info.topups || []).length > 0 && <Button color="secondary" onClick={jumpToTopups}>Top up</Button>}
+                  {total === plan.meals_per_week && offered.length > 0 && <Button color="secondary" onClick={jumpToTopups}>Top up</Button>}
                   <Button onClick={() => go(0)}>Back</Button>
                   <Button variant="contained" disabled={total !== plan.meals_per_week || costlyOver} onClick={() => go(me ? 3 : 2)} sx={{ flexGrow: { xs: 1, sm: 0 } }}>Continue</Button>
                 </Stack>
               </Stack>
             </CardContent>
           </Card>
-          {total === plan.meals_per_week && <TopupStrip topups={info.topups} inMeals={counts} value={tops} onChange={setTopups} />}
-          <MealPicker menu={menu} counts={counts} onChange={setCounts} meals={plan.meals_per_week} diet={plan.plan_type === "C" ? diet : ""} plan={plan} />
+          {total === plan.meals_per_week && <TopupStrip topups={offered} inMeals={counts} value={tops} onChange={setTopups} />}
+          <MealPicker menu={menu} counts={counts} onChange={setCounts} meals={plan.meals_per_week} diet={!isFixed(plan) ? diet : ""} plan={plan} />
         </>
       )}
 
@@ -252,7 +253,7 @@ const ShopOrder = () => {
                 Regular prices. {isFixed(plan) ? `${plan.plan_name} is ${cad(plan.price)} a week for any ${plan.meals_per_week} dishes${plan.list_price > plan.price ? ` (${plan.discount_pct}% off ${cad(plan.list_price)})` : ""}` : plan.discount_pct > 0 ? `Your plan discount is taken off on the bill` : ""}
               </Typography>
               <Button size="small" sx={{ mt: 1 }} onClick={() => go(1)}>Change meals</Button>
-              <TopupStrip topups={info.topups} inMeals={counts} value={tops} onChange={setTopups} disabled={busy} />
+              <TopupStrip topups={offered} inMeals={counts} value={tops} onChange={setTopups} disabled={busy} />
             </CardContent></Card>
             <Card><CardContent>
               <Typography fontWeight={700}>Deliver to</Typography>

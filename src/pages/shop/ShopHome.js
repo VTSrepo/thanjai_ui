@@ -13,7 +13,7 @@ import { Link } from "react-router-dom";
 import ShopLayout from "../../components/shop/ShopLayout";
 import { DishImage, Premium, PriceTag } from "../../components/shop/MealPicker";
 import Loader from "../../components/Loader";
-import { DIET, PLAN_TYPE, allowedIn, cad, niceDate, niceDateTime, shopInfo, WEEKDAY, zoneCheck } from "../../utilities/shopApi";
+import { DIET, PLAN_ORDER, PLAN_TYPE, allowedIn, cad, niceDate, niceDateTime, shopInfo, WEEKDAY, zoneCheck } from "../../utilities/shopApi";
 
 const SERIF = "'Playfair Display', Georgia, serif";
 const BRAND = "#e07800";
@@ -66,7 +66,7 @@ const ShopHome = () => {
   // one card per plan type: cheapest per-meal price, the sizes on offer, best discount
   const types = useMemo(() => {
     if (!info) return [];
-    return ["V", "N", "C"].map((t) => {
+    return PLAN_ORDER.map((t) => {
       const ps = info.plans.filter((p) => p.plan_type === t);
       if (!ps.length) return null;
       const priced = ps.filter((p) => p.from_per_meal !== null);
@@ -106,7 +106,7 @@ const ShopHome = () => {
             Real Indian & Fusion meals. <Box component="span" sx={{ color: BRAND }}>Cooked fresh every week.</Box>
           </Typography>
           <Typography sx={{ fontSize: { xs: 17, sm: 19 }, color: "text.secondary", mt: 2, maxWidth: 520 }}>
-            Choose Veg, Non-Veg or Combo (mix of both) meals from {shop.name}'s kitchen and get them delivered every {day}. Skip, pause or cancel any time.
+            Choose Veg Curry, Non-Veg Curry, Mix Curry or Combo meals from {shop.name}'s kitchen and get them delivered every {day}. Skip, pause or cancel any time.
           </Typography>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }} sx={{ mt: 3 }}>
             <Button component={Link} to="/meals/order" size="large" variant="contained" sx={{ px: 4, py: 1.5, fontSize: 17, borderRadius: 99 }}>Build your plan</Button>
@@ -151,12 +151,12 @@ const ShopHome = () => {
       </Box>
 
       {/* ---------- plans ---------- */}
-      <Section id="plans" eyebrow="Plans" title="Pick your kind of meal" sub="Veg and Non-Veg: one weekly price - pick any dishes you like. Combo: mix veg and non-veg and pay for what you pick, with the plan discount taken off.">
+      <Section id="plans" eyebrow="Plans" title="Pick your kind of meal" sub="Veg Curry and Non-Veg Curry: one weekly price - pick any curries you like. Mix Curry and Combo: pay for what you pick, with the plan discount taken off.">
         <Grid container spacing={2.5}>
           {types.map((t) => {
             const T = PLAN_TYPE[t.type];
             return (
-              <Grid item xs={12} md={4} key={t.type}>
+              <Grid item xs={12} sm={6} md={types.length > 3 ? 3 : 4} key={t.type}>
                 <Card sx={{ height: "100%", borderRadius: 4, borderTop: `6px solid ${T.color}`, position: "relative" }}>
                   <CardActionArea component={Link} to={`/meals/order?type=${t.type}`} sx={{ height: "100%" }}>
                     <CardContent sx={{ p: 3 }}>
@@ -217,7 +217,7 @@ const ShopHome = () => {
       {/* ---------- how it works ---------- */}
       <Section eyebrow="How it works" title="Dinner sorted in four steps">
         <Grid container spacing={2}>
-          {[["Choose a plan", "Veg, Non-Veg or Combo - 5, 10 or 15 meals a week."],
+          {[["Choose a plan", "Veg Curry, Non-Veg Curry, Mix Curry or Combo - 5, 10 or 15 meals a week."],
             ["Pick your dishes", "A new menu every week. Your total adds up as you choose."],
             ["We cook it fresh", "Prepared in our kitchen for your delivery day."],
             ["Delivered to you", `To your door every ${day}. Change, skip or pause before the weekly cutoff.`]].map(([t, d], i) => (
@@ -249,11 +249,11 @@ const ShopHome = () => {
       <Section eyebrow="Questions" title="Good to know">
         <Box sx={{ maxWidth: 760, mx: "auto" }}>
           {[["Is it a subscription?", `Yes - your plan renews every week so you never miss a delivery. You can change your dishes, skip a week, pause or cancel from your account before each week's order cutoff.`],
-            ["How is the price worked out?", `Veg and Non-Veg plans have one weekly price - choose any dishes of that kind (a few premium dishes may be limited). Combo plans add up the dishes you choose at their regular price, less the plan discount. When an offer is running, Veg and Non-Veg plans get a discount off the weekly price too. Delivery and tax are added at checkout, and you see the total before you pay.`],
+            ["How is the price worked out?", `Veg Curry and Non-Veg Curry plans have one weekly price - choose any curries of that kind (a few premium dishes may be limited). Mix Curry plans (veg and non-veg curries) and Combo plans (combo meals) add up the dishes you choose at their regular price, less the plan discount. When an offer is running, Veg and Non-Veg Curry plans get a discount off the weekly price too. Delivery and tax are added at checkout, and you see the total before you pay.`],
             ["What are Premium dishes?", "Some dishes cost us more to make (for example paneer, mutton or fish). Your plan lets you pick a few of them each week - the menu shows how many."],
             ["When do I need to order?", week ? `For ${niceDate(week.delivery_date)}, order by ${niceDateTime(week.cutoff_at)}. Each week's menu has its own cutoff.` : "Each week's menu has an order cutoff a few days before delivery."],
             ["What if I don't choose my dishes?", "We fill your plan with the chef's picks for that week (Veg customers get veg dishes)."],
-            ["Can I change my plan?", "Yes - switch between Veg, Non-Veg and Combo or change the number of meals from your account. It applies from the next week you have not ordered yet."]].map(([q, a]) => (
+            ["Can I change my plan?", "Yes - switch between Veg Curry, Non-Veg Curry, Mix Curry and Combo or change the number of meals from your account. It applies from the next week you have not ordered yet."]].map(([q, a]) => (
             <Accordion key={q} disableGutters elevation={0} sx={{ borderBottom: "1px solid #eadfce", bgcolor: "transparent", "&:before": { display: "none" } }}>
               <AccordionSummary expandIcon={<ExpandMoreIcon />}><Typography fontWeight={700}>{q}</Typography></AccordionSummary>
               <AccordionDetails><Typography color="text.secondary">{a}</Typography></AccordionDetails>

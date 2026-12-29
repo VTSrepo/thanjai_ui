@@ -40,8 +40,10 @@ const EditDialog = ({ title, fields, value, onClose, onSave }) => {
 
 const STATUS_OPTS = [["A", "Active"], ["I", "Inactive (hidden)"]];
 
-const TYPE = { V: ["Veg", "success"], N: ["Non-Veg", "error"], C: ["Combo", "warning"] };
-const allowedIn = (type, d) => (type === "C" ? true : type === "V" ? d.diet === "V" : ["N", "E"].includes(d.diet));
+const TYPE = { V: ["Veg Curry", "success"], N: ["Non-Veg Curry", "error"], C: ["Mix Curry", "warning"], M: ["Combo", "secondary"] };
+const isFixedType = (t) => t === "V" || t === "N";
+// Combo plans: dishes whose Product Master Category is COMBO; the curry plans leave those out
+const allowedIn = (type, d) => (type === "M" ? !!d.combo : d.combo ? false : type === "C" ? true : type === "V" ? d.diet === "V" : ["N", "E"].includes(d.diet));
 
 const PlanDialog = ({ value, dishes, onClose, onSave }) => {
   const [v, setV] = useState(null);
@@ -51,7 +53,7 @@ const PlanDialog = ({ value, dishes, onClose, onSave }) => {
   const own = dishes.filter((d) => allowedIn(v.plan_type, d) && d.price !== null);
   const pct = Number(v.discount_pct || 0);
   const ex = own.slice(0, 3);
-  const fixed = (v.plan_type || "V") !== "C";
+  const fixed = isFixedType(v.plan_type || "V");
   const meals = Number(v.meals_per_week) || 0;
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="md">
@@ -63,7 +65,8 @@ const PlanDialog = ({ value, dishes, onClose, onSave }) => {
           <Grid item xs={12} sm={4}>
             <FormControl fullWidth><InputLabel>Type</InputLabel>
               <Select label="Type" value={v.plan_type || "V"} onChange={set("plan_type")}>
-                <MenuItem value="V">Veg - veg dishes</MenuItem><MenuItem value="N">Non-Veg - non-veg and egg dishes</MenuItem><MenuItem value="C">Combo - customer mixes veg and non-veg</MenuItem>
+                <MenuItem value="V">Veg Curry - veg curries, one weekly price</MenuItem><MenuItem value="N">Non-Veg Curry - non-veg and egg curries, one weekly price</MenuItem>
+                <MenuItem value="C">Mix Curry - customer mixes veg and non-veg curries, priced per dish</MenuItem><MenuItem value="M">Combo - dishes in the COMBO category, priced per dish</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -147,12 +150,12 @@ const Plans = ({ canEdit }) => {
               <TableCell><b>{p.plan_name}</b> <Typography component="span" variant="caption" color="text.secondary">{p.plan_id}</Typography></TableCell>
               <TableCell><Chip size="small" variant="outlined" color={TYPE[p.plan_type]?.[1]} label={TYPE[p.plan_type]?.[0] || p.plan_type} /></TableCell>
               <TableCell>{p.meals_per_week}</TableCell>
-              <TableCell>{p.plan_type !== "C" ? (Number(p.price) > 0 ? (p.discount_pct > 0
+              <TableCell>{isFixedType(p.plan_type) ? (Number(p.price) > 0 ? (p.discount_pct > 0
                   ? <><s>{cad(p.price)}</s> <b>{cad(p.offer_price)} / week</b><Typography variant="caption" display="block" color="success.main">{p.discount_pct}% off{p.offer_label ? ` · ${p.offer_label}` : ""}</Typography></>
                   : <b>{cad(p.price)} / week</b>) : <Typography variant="caption" color="error">set the weekly price</Typography>)
                 : (() => { const n = Object.keys(p.overrides || {}).length; const base = p.discount_pct ? `${p.discount_pct}% off` : "Regular prices"; return n ? `${base} + ${n} dish discount${n === 1 ? "" : "s"}` : base; })()}</TableCell>
               <TableCell>{p.max_costly === null ? "No limit" : `${p.max_costly} of ${p.meals_per_week}`}</TableCell>
-              <TableCell>{p.from_price === null ? <Typography variant="caption" color="warning.dark">{p.plan_type !== "C" ? "hidden - no price" : "no priced dishes"}</Typography> : p.plan_type !== "C" ? `${cad(p.from_price)} (${cad(p.from_per_meal)} / meal), any dish` : `from ${cad(p.from_price)} (${cad(p.from_per_meal)} / meal)`}</TableCell>
+              <TableCell>{p.from_price === null ? <Typography variant="caption" color="warning.dark">{isFixedType(p.plan_type) ? "hidden - no price" : "no priced dishes"}</Typography> : p.plan_type !== "C" ? `${cad(p.from_price)} (${cad(p.from_per_meal)} / meal), any dish` : `from ${cad(p.from_price)} (${cad(p.from_per_meal)} / meal)`}</TableCell>
               <TableCell><Chip size="small" label={p.status === "A" ? "Active" : "Inactive"} color={p.status === "A" ? "success" : "default"} /></TableCell>
               <TableCell>{canEdit && <Button size="small" onClick={() => setEdit(p)}>Edit</Button>}</TableCell>
             </TableRow>
@@ -160,7 +163,7 @@ const Plans = ({ canEdit }) => {
         </TableBody>
       </Table></Card>
       <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-        Veg / Non-Veg plans: fixed weekly price, less the plan discount when an offer is running (0% = no offer), any dishes of that kind (costly limit applies). Combo plans: sum of the chosen dishes at regular price less the discount. Delivery and tax are added. Price changes apply to orders not yet charged.
+        Veg Curry / Non-Veg Curry plans: fixed weekly price, less the plan discount when an offer is running (0% = no offer), any curries of that kind (costly limit applies). Mix Curry and Combo plans: sum of the chosen dishes at regular price less the discount; Combo plans offer only dishes whose Product Master Category is COMBO, and the curry plans leave those out. Delivery and tax are added. Price changes apply to orders not yet charged.
       </Typography>
       <PlanDialog value={edit} dishes={dishes} onClose={() => setEdit(null)} onSave={save} />
     </>

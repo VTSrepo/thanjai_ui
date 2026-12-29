@@ -11,7 +11,7 @@ import AddressFields, { emptyAddress } from "../../components/shop/AddressFields
 import Loader from "../../components/Loader";
 import { useToast } from "../../components/ToastProvider";
 import {
-  applyPromo, cad, changeShopPassword, confirmCard, linesOf, manageSubscription, niceDate, niceDateTime, saveMeals, saveProfile, shopMe, shopSession, skipWeek, updateCard, PLAN_TYPE, quote,
+  applyPromo, topupFor, cad, changeShopPassword, confirmCard, linesOf, manageSubscription, niceDate, niceDateTime, saveMeals, saveProfile, shopMe, shopSession, skipWeek, updateCard, PLAN_TYPE, quote,
 } from "../../utilities/shopApi";
 import TopupStrip, { jumpToTopups } from "../../components/shop/TopupStrip";
 import { TestModeNote, PromoBox } from "./ShopOrder";
@@ -48,7 +48,7 @@ const ThisWeek = ({ me, reload }) => {
   const [busy, setBusy] = useState(false);
   useEffect(() => setCounts(initial), [initial]);
   useEffect(() => setTopups(initialTops), [initialTops]);
-  const offered = me.topups || [];
+  const offered = (me.topups || []).filter((t) => topupFor(subscription?.plan, t));
   // top-ups can be changed until the week is paid; a dish chosen as a meal is not a top-up as well
   const topupsOpen = !order || ["O", "P", "F", "S"].includes(order.status);
   const tops = Object.fromEntries(Object.entries(topups).filter(([id, n]) => n > 0 && !counts[id]));
