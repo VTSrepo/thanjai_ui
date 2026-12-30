@@ -43,7 +43,7 @@ const STATUS_OPTS = [["A", "Active"], ["I", "Inactive (hidden)"]];
 const TYPE = { V: ["Veg Curry", "success"], N: ["Non-Veg Curry", "error"], C: ["Mix Curry", "warning"], M: ["Combo", "secondary"] };
 const isFixedType = (t) => t === "V" || t === "N";
 // Combo plans: dishes whose Product Master Category is COMBO; the curry plans leave those out
-const allowedIn = (type, d) => (type === "M" ? !!d.combo : d.combo ? false : type === "C" ? true : type === "V" ? d.diet === "V" : ["N", "E"].includes(d.diet));
+const allowedIn = (type, d) => (d.topup === "Y" ? false : type === "M" ? !!d.combo : d.combo ? false : type === "C" ? true : type === "V" ? d.diet === "V" : ["N", "E"].includes(d.diet));
 
 const PlanDialog = ({ value, dishes, onClose, onSave }) => {
   const [v, setV] = useState(null);

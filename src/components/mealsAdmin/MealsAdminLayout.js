@@ -7,6 +7,7 @@ import { useUser, ROLE, canUse, rememberSignInPassword } from "../../utilities/U
 import { API_URL } from "../../utilities/service";
 import { staffHomeFor } from "../../utilities/routes";
 import PasswordField from "../PasswordField";
+import { guardClick, okToLeave } from "./unsaved";
 
 /**
  * Weekly Meals admin - its own site area (like the Tanjo Foods admin), separate from the staff Indent app.
@@ -91,14 +92,14 @@ const MealsAdminLayout = ({ tab, children }) => {
             <Typography variant="caption" sx={{ opacity: 0.8, textTransform: "uppercase", letterSpacing: ".1em" }}>Admin</Typography>
           </Box>
           {!phone && (
-            <Tabs value={tab} onChange={(e, v) => navigate(`/meals/admin/${v}`)} textColor="inherit" variant="scrollable" scrollButtons="auto"
+            <Tabs value={tab} onChange={(e, v) => { if (okToLeave()) navigate(`/meals/admin/${v}`); }} textColor="inherit" variant="scrollable" scrollButtons="auto"
               TabIndicatorProps={{ style: { backgroundColor: "#fcb12a", height: 3 } }} sx={{ flexGrow: 1, minHeight: 62, "& .MuiTab-root": { minHeight: 62, fontWeight: 600, opacity: 0.8 }, "& .Mui-selected": { opacity: 1 } }}>
               {tabs.map((t) => <Tab key={t.key} value={t.key} label={t.label} />)}
             </Tabs>
           )}
           {phone && <Box sx={{ flexGrow: 1 }} />}
           {staffApp && (
-            <Button component={Link} to={staffApp} color="inherit" size="small" variant="outlined"
+            <Button component={Link} to={staffApp} onClick={guardClick} color="inherit" size="small" variant="outlined"
               sx={{ borderColor: "rgba(255,255,255,.5)", whiteSpace: "nowrap", flexShrink: 0 }}>
               {staffApp === "/product-master" ? "Product Master" : "Staff app"}
             </Button>
@@ -107,15 +108,15 @@ const MealsAdminLayout = ({ tab, children }) => {
           <IconButton color="inherit" aria-label="Account" onClick={(e) => setAnchor(e.currentTarget)}><AccountCircle /></IconButton>
           <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
             <MenuItem disabled sx={{ opacity: "1 !important" }}>{user.user_name} · {user.user_id}</MenuItem>
-            {staffApp && <MenuItem component={Link} to={staffApp} onClick={() => setAnchor(null)}>Open the staff app</MenuItem>}
-            {canUse(user, "M_PRODUCT") && <MenuItem component={Link} to="/product-master" onClick={() => setAnchor(null)}>Product Master</MenuItem>}
+            {staffApp && <MenuItem component={Link} to={staffApp} onClick={(e) => { setAnchor(null); guardClick(e); }}>Open the staff app</MenuItem>}
+            {canUse(user, "M_PRODUCT") && <MenuItem component={Link} to="/product-master" onClick={(e) => { setAnchor(null); guardClick(e); }}>Product Master</MenuItem>}
             <MenuItem component={Link} to="/meals" target="_blank" onClick={() => setAnchor(null)}>View the customer site</MenuItem>
             <MenuItem component={Link} to="/change-password" state={{ from: location.pathname }} onClick={() => setAnchor(null)}>Change password</MenuItem>
-            <MenuItem onClick={() => { setAnchor(null); logoutReset(); navigate("/meals/admin"); }}>Sign out</MenuItem>
+            <MenuItem onClick={() => { setAnchor(null); if (okToLeave()) { logoutReset(); navigate("/meals/admin"); } }}>Sign out</MenuItem>
           </Menu>
         </Toolbar>
         {phone && (
-          <Tabs value={tab} onChange={(e, v) => navigate(`/meals/admin/${v}`)} textColor="inherit" variant="scrollable" scrollButtons="auto"
+          <Tabs value={tab} onChange={(e, v) => { if (okToLeave()) navigate(`/meals/admin/${v}`); }} textColor="inherit" variant="scrollable" scrollButtons="auto"
             TabIndicatorProps={{ style: { backgroundColor: "#fcb12a", height: 3 } }} sx={{ bgcolor: "rgba(0,0,0,.15)", "& .MuiTab-root": { fontWeight: 600, opacity: 0.8 }, "& .Mui-selected": { opacity: 1 } }}>
             {tabs.map((t) => <Tab key={t.key} value={t.key} label={t.label} />)}
           </Tabs>

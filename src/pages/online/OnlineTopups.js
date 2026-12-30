@@ -10,6 +10,7 @@ import { useUser } from "../../utilities/UserContext";
 import { getSubTopups, saveSubTopups } from "../../utilities/service";
 import { DIET, cad, niceDate, niceDateTime } from "../../utilities/shopApi";
 import TopupDatesDialog, { datesText } from "../../components/mealsAdmin/TopupDatesDialog";
+import { useUnsaved } from "../../components/mealsAdmin/unsaved";
 
 const FIELDS = ["topup", "topup_from", "topup_until", "size", "size_fr", "name_fr"];
 const same = (a, b) => String(a ?? "") === String(b ?? "");
@@ -73,12 +74,7 @@ const OnlineTopups = () => {
     return e && FIELDS.some((k) => k in e && !same(e[k], it[k]));
   }), [data, edits]);
   const dirty = changed.length > 0;
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (e) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsaved(dirty && canEdit); // warns before leaving with changes not saved
 
   if (!data) return <Loader />;
   if (!data.ready) return (
@@ -133,6 +129,7 @@ const OnlineTopups = () => {
         </Tabs>
         <TextField size="small" placeholder="Search dish" value={q} onChange={(e) => setQ(e.target.value)} InputProps={{ startAdornment: <InputAdornment position="start">🔍</InputAdornment> }} />
         {canEdit && <Button variant="outlined" disabled={!ticked.length} onClick={() => setBulk(true)}>Set dates for ticked…</Button>}
+        {canEdit && <Button variant="contained" disabled={busy || !dirty} onClick={save}>{dirty ? `Save (${changed.length})` : "Save"}</Button>}
       </Stack>
 
       <Card sx={{ overflowX: "auto" }}>

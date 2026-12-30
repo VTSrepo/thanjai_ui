@@ -44,16 +44,17 @@ export const startPlan = (plan_id, items, promo_code, topups) =>
   post("/shop/start", { plan_id, items, promo_code: promo_code || undefined, topups: topups && topups.length ? topups : undefined, success_url: `${base()}/meals/done`, cancel_url: `${base()}/meals/order` }, "Could not start the order");
 export const confirmPayment = (ref) => get(`/shop/pay/confirm?ref=${encodeURIComponent(ref)}`, "Could not confirm the payment");
 // topups: [{product_id, qty}] replaces the week's top-ups; leave it out to keep them as they are
-export const saveMeals = (delivery_date, items, topups) => post("/shop/meals", { delivery_date, items, ...(topups ? { topups } : {}) }, "Could not save your meals");
+// subscription_id: which of the customer's plans (needed once they have more than one)
+export const saveMeals = (delivery_date, items, topups, subscription_id) => post("/shop/meals", { delivery_date, items, subscription_id, ...(topups ? { topups } : {}) }, "Could not save your meals");
 /** { product_id: qty } -> [{product_id, qty}] */
 export const linesOf = (counts) => Object.entries(counts || {}).filter(([, n]) => n > 0).map(([product_id, qty]) => ({ product_id, qty }));
 /** Top-ups at their own price (no plan discount, no discount code) */
 export const topupTotal = (topups, list) => r2((list || []).reduce((n, t) => n + (topups?.[t.product_id] || 0) * Number(t.price || 0), 0));
-export const skipWeek = (delivery_date, skip = true) => post("/shop/skip", { delivery_date, skip }, "Could not update the week");
+export const skipWeek = (delivery_date, skip = true, subscription_id) => post("/shop/skip", { delivery_date, skip, subscription_id }, "Could not update the week");
 export const manageSubscription = (b) => post("/shop/subscription", b, "Could not update your plan");
 export const updateCard = () => post("/shop/card", { success_url: `${base()}/meals/account?tab=plan`, cancel_url: `${base()}/meals/account?tab=plan` }, "Could not open the card page");
 export const checkPromo = (code, plan_id, items) => post("/shop/promo/check", { code, plan_id, items }, "Could not check the code");
-export const applyPromo = (delivery_date, code) => post("/shop/promo", { delivery_date, code }, "Could not apply the code");
+export const applyPromo = (delivery_date, code, subscription_id) => post("/shop/promo", { delivery_date, code, subscription_id }, "Could not apply the code");
 export const confirmCard = (ref) => get(`/shop/card/confirm?ref=${encodeURIComponent(ref)}`, "Could not save the card");
 
 export const DIET = { V: { label: "Veg", color: "success" }, N: { label: "Non-veg", color: "error" }, E: { label: "Egg", color: "warning" } };
@@ -100,6 +101,7 @@ export const PLAN_TYPE = {
 export const PLAN_ORDER = ["V", "N", "C", "M"];
 /** Can this dish be chosen in this plan? (same rule as the server) Combo plans: COMBO-category dishes only; curry plans leave them out. */
 export const allowedIn = (plan, m) => {
+  if (m.topup_ticked) return false; // ticked "Eligible for Top-up": offered only in "Top up your order", never as a plan meal
   if (!plan) return true;
   const combo = !!Number(m.combo || 0);
   if (plan.plan_type === "M") return combo;

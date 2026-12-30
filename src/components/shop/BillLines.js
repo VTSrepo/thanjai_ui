@@ -26,7 +26,7 @@ const Line = ({ label, value, color, bold, small }) => (
   </Box>
 );
 
-const BillLines = ({ p, planLabel = "Plan discount", totalLabel = "Total this week", small }) => {
+const BillLines = ({ p, planLabel = "Plan discount", totalLabel = "Total this week", small, feeCovered }) => {
   const b = billOf(p);
   const saved = Math.round((b.planDiscount + b.promo) * 100) / 100;
   const green = "#2e7d32";
@@ -37,7 +37,7 @@ const BillLines = ({ p, planLabel = "Plan discount", totalLabel = "Total this we
       {b.promo > 0 && <Line small={small} label={`Discount code ${b.promoCode || ""}`.trim()} value={`− ${cad(b.promo)}`} color={green} />}
       {(b.planDiscount > 0 || b.promo > 0) && <Line small={small} label="Meals after discounts" value={cad(b.subtotal - b.promo)} />}
       {b.topups > 0 && <Line small={small} label="Top-ups" value={cad(b.topups)} />}
-      <Line small={small} label="Delivery" value={b.fee ? cad(b.fee) : "Free"} />
+      <Line small={small} label="Delivery" value={b.fee ? cad(b.fee) : feeCovered ? "On your other plan" : "Free"} />
       {b.gst > 0 && <Line small={small} label="GST" value={cad(b.gst)} />}
       {b.qst > 0 && <Line small={small} label="QST" value={cad(b.qst)} />}
       <Divider sx={{ my: 0.5 }} />

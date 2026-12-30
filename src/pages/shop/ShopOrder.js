@@ -3,7 +3,7 @@ import {
   Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Grid, Stack, Step, StepLabel, Stepper,
   Tab, Tabs, TextField, Typography,
 } from "@mui/material";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import ShopLayout from "../../components/shop/ShopLayout";
 import MealPicker from "../../components/shop/MealPicker";
 import AddressFields, { emptyAddress } from "../../components/shop/AddressFields";
@@ -42,7 +42,6 @@ export const PromoBox = ({ applied, onApply, onRemove, busy, error }) => {
 };
 
 const ShopOrder = () => {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
   const [info, setInfo] = useState(null);
   const [me, setMe] = useState(null);
@@ -72,9 +71,8 @@ const ShopOrder = () => {
         document.title = `Start your plan | ${r.shop.name}`;
         const want = r.plans.find((p) => p.plan_id === params.get("plan"));
         if (want) { setPlan(want); setType(want.plan_type); setStep(1); }
-        else if (["V", "N", "C"].includes(params.get("type"))) setType(params.get("type"));
-        const m = await loadMe();
-        if (m?.subscription && ["A", "P"].includes(m.subscription.status)) navigate("/meals/account", { replace: true });
+        else if (PLAN_ORDER.includes(params.get("type"))) setType(params.get("type"));
+        await loadMe(); // a customer who already has a plan can add another one here
       } catch (e) { setError(e.message); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,7 +85,10 @@ const ShopOrder = () => {
   const offered = (info?.topups || []).filter((t) => topupFor(plan, t));
   const tops = Object.fromEntries(Object.entries(topups).filter(([id, n]) => n > 0 && !counts[id] && offered.some((t) => t.product_id === id)));
   const topAmt = topupTotal(tops, offered);
-  const price = priceFor(q.subtotal, me?.zone?.delivery_fee, tax, q.regular, promo, topAmt);
+  // one delivery fee a week: none if another plan of this customer already carries it this week
+  const feeCovered = !!me?.week_fee_covered;
+  const price = priceFor(q.subtotal, feeCovered ? 0 : me?.zone?.delivery_fee, tax, q.regular, promo, topAmt);
+  const myPlans = (me?.subscriptions || []).filter((x) => ["A", "P"].includes(x.status));
   const costlyOver = plan && plan.max_costly !== null && plan.max_costly !== undefined && q.costly > plan.max_costly;
   if (!info) return error ? <ShopLayout><Alert severity="error">{error}</Alert></ShopLayout> : <Loader />;
   const { shop, plans, week, menu } = info;
@@ -98,11 +99,7 @@ const ShopOrder = () => {
   const go = (n) => { setError(""); if (n < 3) { setPromo(null); setPromoErr(""); } setStep(n); window.scrollTo(0, 0); };
   const run = async (fn) => { setBusy(true); setError(""); try { await fn(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
 
-  const afterAuth = async () => {
-    const m = await loadMe();
-    if (m?.subscription && ["A", "P"].includes(m.subscription.status)) { navigate("/meals/account"); return; }
-    go(3);
-  };
+  const afterAuth = async () => { await loadMe(); go(3); };
   const doSignup = () => run(async () => { await shopSignup(acct); await afterAuth(); });
   const doLogin = () => run(async () => { await shopLogin(login); await afterAuth(); });
   const tryPromo = async (code) => {
@@ -121,8 +118,14 @@ const ShopOrder = () => {
 
   return (
     <ShopLayout shop={shop} maxWidth="md">
-      <Typography variant="h5" fontWeight={800}>Start your plan</Typography>
-      <Typography color="text.secondary" sx={{ mb: 2 }}>First delivery {niceDate(week.delivery_date)} · order by {niceDateTime(week.cutoff_at)}</Typography>
+      <Typography variant="h5" fontWeight={800}>{myPlans.length ? "Add another plan" : "Start your plan"}</Typography>
+      <Typography color="text.secondary" sx={{ mb: myPlans.length ? 1 : 2 }}>First delivery {niceDate(week.delivery_date)} · order by {niceDateTime(week.cutoff_at)}</Typography>
+      {myPlans.length > 0 && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          You already have {myPlans.map((x) => x.plan_name).join(", ")}. This adds another plan with its own meals. All your plans come in the same delivery{feeCovered ? ", so there's no second delivery fee this week" : " - the delivery fee is charged once a week"}.
+          {" "}<Link to="/meals/account">Back to my account</Link>
+        </Alert>
+      )}
       <Stepper activeStep={step} alternativeLabel sx={{ mb: 3 }}>{STEPS.map((s) => <Step key={s}><StepLabel>{s}</StepLabel></Step>)}</Stepper>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
@@ -269,7 +272,7 @@ const ShopOrder = () => {
           <Grid item xs={12} md={5}>
             <Card><CardContent>
               <Typography fontWeight={700} sx={{ mb: 1 }}>{plan.plan_name} · {plan.meals_per_week} meals</Typography>
-              <BillLines p={price} planLabel={isFixed(plan) ? `Plan discount (${cad(plan.price)} a week${plan.discount_pct > 0 ? `, ${plan.discount_pct}% off` : ""})` : "Plan discount"} />
+              <BillLines p={price} feeCovered={feeCovered} planLabel={isFixed(plan) ? `Plan discount (${cad(plan.price)} a week${plan.discount_pct > 0 ? `, ${plan.discount_pct}% off` : ""})` : "Plan discount"} />
               <PromoBox applied={promo} busy={busy} error={promoErr} onApply={tryPromo} onRemove={() => { setPromo(null); setPromoErr(""); }} />
               <Typography variant="caption" color="text.secondary" display="block" sx={{ my: 1 }}>
                 Your plan renews every week and your card is charged at each week's order cutoff. Skip, pause or cancel any time before the cutoff from your account.
